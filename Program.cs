@@ -907,7 +907,7 @@ static async Task<CommandApiServer.AiFallbackResponse> HandleAndroidCompanionFal
 
     try
     {
-        var reply = await session.SendAndWaitAsync(new MessageOptions { Prompt = command }, null, cancellationToken);
+        var reply = await session.SendAndWaitAsync(new MessageOptions { Prompt = command }, cancellationToken: cancellationToken);
         var content = reply?.Data.Content?.Trim();
         List<CommandApiServer.CommandAction> actionsSnapshot;
 
