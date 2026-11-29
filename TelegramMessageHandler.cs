@@ -1457,7 +1457,7 @@ internal static class TelegramMessageHandler
             await Task.Delay(TimeSpan.FromSeconds(3), cancellationToken);
 
             var recreatedSession = await GetOrCreateSessionAsync(chatId, telegram, knownFolderExplorerService, copilotClient, sessions, assistantTools, profile, conversationHistories);
-            var assistantReply = await recreatedSession.SendAndWaitAsync(messageOptions, null, cancellationToken);
+            var assistantReply = await recreatedSession.SendAndWaitAsync(messageOptions, cancellationToken: cancellationToken);
             return assistantReply?.Data.Content?.Trim();
         }
         catch (Exception ex) when (IsSessionNotFoundError(ex))
@@ -1470,7 +1470,7 @@ internal static class TelegramMessageHandler
             }
 
             var recreatedSession = await GetOrCreateSessionAsync(chatId, telegram, knownFolderExplorerService, copilotClient, sessions, assistantTools, profile, conversationHistories);
-            var assistantReply = await recreatedSession.SendAndWaitAsync(messageOptions, null, cancellationToken);
+            var assistantReply = await recreatedSession.SendAndWaitAsync(messageOptions, cancellationToken: cancellationToken);
             return assistantReply?.Data.Content?.Trim();
         }
     }
