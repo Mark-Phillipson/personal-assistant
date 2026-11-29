@@ -7,7 +7,7 @@ internal static class CommandApiServer
 {
     public static async Task StartAsync(
         CancellationToken cancellationToken,
-        Func<string, CancellationToken, Task<AiFallbackResponse>>? aiFallback = null)
+        Func<string, string?, CancellationToken, Task<AiFallbackResponse>>? aiFallback = null)
     {
         var prefix = EnvironmentSettings.ReadString("ANDROID_COMPANION_API_PREFIX", "http://localhost:5000/");
         var expectedDeviceToken = EnvironmentSettings.ReadOptionalString("ANDROID_DEVICE_TOKEN");
@@ -55,7 +55,7 @@ internal static class CommandApiServer
         listener.Stop();
     }
 
-    private static async Task HandleRequestAsync(HttpListenerContext context, string? expectedDeviceToken, Func<string, CancellationToken, Task<AiFallbackResponse>>? aiFallback)
+    private static async Task HandleRequestAsync(HttpListenerContext context, string? expectedDeviceToken, Func<string, string?, CancellationToken, Task<AiFallbackResponse>>? aiFallback)
     {
         var request = context.Request;
         var response = context.Response;
@@ -107,7 +107,7 @@ internal static class CommandApiServer
                     Console.WriteLine($"[command-api] No heuristic match - forwarding to Copilot AI: {commandText}");
                     try
                     {
-                        var fallbackResponse = await aiFallback(commandText, CancellationToken.None);
+                        var fallbackResponse = await aiFallback(commandText, commandRequest.DeviceName, CancellationToken.None);
                         textResponse = fallbackResponse.TextResponse;
                         success = fallbackResponse.Success;
 
