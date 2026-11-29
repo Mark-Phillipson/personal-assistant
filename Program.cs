@@ -287,8 +287,10 @@ await copilotClient.StartAsync();
 
 try
 {
+#pragma warning disable MCPSDK001 // Model discovery is currently exposed as an experimental SDK RPC.
     var availableModels = await copilotClient.Rpc.Models.ListAsync(
         new Microsoft.Copilot.Rpc.ModelsListRequest());
+#pragma warning restore MCPSDK001
 
     Console.WriteLine(
         $"[copilot.models] Available models: {JsonSerializer.Serialize(availableModels)}");
