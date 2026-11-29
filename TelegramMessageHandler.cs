@@ -7,7 +7,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Net;
 using System.Text.Json;
-using GitHub.Copilot;
+using Microsoft.Copilot;
 using Microsoft.Extensions.AI;
 
 internal static class TelegramMessageHandler
@@ -1370,11 +1370,11 @@ internal static class TelegramMessageHandler
         }
 
         var configuredModel = SystemPromptBuilder.GetConfiguredModel();
-        var createdSession = await copilotClient.CreateSessionAsync(new SessionConfig
+        var createdSession = await copilotClient.CreateSessionAsync(new CreateSessionOptions
         {
-            OnPermissionRequest = PermissionHandler.ApproveAll,
+            Permissions = new SessionPermissionOptions { OnRequest = PermissionHandler.ApproveAll },
             Model = configuredModel,
-            Tools = sessionTools,
+            Tools = new SessionToolOptions { Definitions = sessionTools },
             SystemMessage = new SystemMessageConfig
             {
                 Content = systemPrompt
@@ -1437,7 +1437,7 @@ internal static class TelegramMessageHandler
 
         try
         {
-            var assistantReply = await session.SendAndWaitAsync(messageOptions, null, cancellationToken);
+            var assistantReply = await session.SendAndWaitAsync(messageOptions, cancellationToken: cancellationToken);
             return assistantReply?.Data.Content?.Trim();
         }
         catch (Exception ex) when (IsSendTimeoutError(ex))
