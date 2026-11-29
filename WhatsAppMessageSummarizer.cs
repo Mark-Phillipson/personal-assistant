@@ -98,7 +98,7 @@ Overall summary:";
 
         try
         {
-            await using var session = await _copilotClient.CreateSessionAsync(new SessionConfig
+            await using var session = await _copilotClient.CreateSessionAsync(new CreateSessionOptions
                 {
                     Model = _modelOverride
                 });
