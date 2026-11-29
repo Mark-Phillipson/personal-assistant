@@ -281,6 +281,24 @@ await using var copilotClient = new CopilotClient(new CopilotClientOptions
     // Preserve the v1 process-isolation model; v2 otherwise defaults to in-process hosting.
     Runtime = RuntimeConnection.ForSpawnedStdio()
 });
+
+// Start the runtime explicitly so diagnostics run before the first Telegram session is created.
+await copilotClient.StartAsync();
+
+try
+{
+    var availableModels = await copilotClient.Rpc.Models.ListAsync(
+        new Microsoft.Copilot.Rpc.ModelsListRequest());
+
+    Console.WriteLine(
+        $"[copilot.models] Available models: {JsonSerializer.Serialize(availableModels)}");
+}
+catch (Exception ex)
+{
+    // Model discovery is diagnostic only; don't prevent Bob from starting if it fails.
+    Console.Error.WriteLine($"[copilot.models.error] Could not list available models: {ex.Message}");
+}
+
 await using var webBrowserDisposable = webBrowserService;
 
 // Load pronunciation corrections from dictionary file on startup.
