@@ -1,4 +1,4 @@
-using GitHub.Copilot;
+using Microsoft.Copilot;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -65,7 +65,7 @@ Summary:";
 
         try
         {
-            await using var session = await _copilotClient.CreateSessionAsync(new SessionConfig
+            await using var session = await _copilotClient.CreateSessionAsync(new CreateSessionOptions
                 {
                     Model = _modelOverride
                 });
@@ -98,7 +98,7 @@ Overall summary:";
 
         try
         {
-            await using var session = await _copilotClient.CreateSessionAsync(new SessionConfig
+            await using var session = await _copilotClient.CreateSessionAsync(new CreateSessionOptions
                 {
                     Model = _modelOverride
                 });
