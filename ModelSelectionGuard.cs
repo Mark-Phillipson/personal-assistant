@@ -1,4 +1,4 @@
-using GitHub.Copilot;
+using Microsoft.Copilot;
 
 internal static class ModelSelectionGuard
 {
@@ -16,10 +16,10 @@ internal static class ModelSelectionGuard
         var requested = configuredModel.Trim();
 
         // Explicitly switch model at session start (equivalent to issuing /model first).
-        await session.SetModelAsync(requested, new SetModelOptions(), cancellationToken);
+        await session.Rpc.Model.SwitchToAsync(modelId: requested, cancellationToken: cancellationToken);
 
         // Read back the runtime model id after the switch so we can verify it took effect.
-        var current = await session.Rpc.Model.GetCurrentAsync(cancellationToken);
+        var current = await session.Rpc.Model.GetCurrentAsync(cancellationToken: cancellationToken);
         var currentModelId = current?.ModelId ?? string.Empty;
 
         if (!ModelIdsMatch(requested, currentModelId))
