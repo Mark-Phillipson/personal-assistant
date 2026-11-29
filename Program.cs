@@ -3,7 +3,7 @@ using System.IO;
 using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using GitHub.Copilot;
+using Microsoft.Copilot;
 using Microsoft.Extensions.AI;
 
 EnvironmentSettings.LoadDotEnvIfPresent();
@@ -275,7 +275,12 @@ if (args.Any(arg => string.Equals(arg, "--computer-tools-smoke", StringCompariso
     return;
 }
 
-await using var copilotClient = new CopilotClient();
+await using var copilotClient = new CopilotClient(new CopilotClientOptions
+{
+    Mode = CopilotClientMode.CodingAgent,
+    // Preserve the v1 process-isolation model; v2 otherwise defaults to in-process hosting.
+    Runtime = RuntimeConnection.ForSpawnedStdio()
+});
 await using var webBrowserDisposable = webBrowserService;
 
 // Load pronunciation corrections from dictionary file on startup.
@@ -581,7 +586,7 @@ static async Task RunCliAsync(
 
     try
     {
-        var assistantReply = await session.SendAndWaitAsync(new MessageOptions { Prompt = prompt }, null, cancellationToken);
+        var assistantReply = await session.SendAndWaitAsync(new MessageOptions { Prompt = prompt }, cancellationToken: cancellationToken);
         var content = assistantReply?.Data.Content?.Trim();
 
         if (string.IsNullOrWhiteSpace(content))
@@ -813,11 +818,11 @@ static async Task<CopilotSession> CreateConfiguredSessionAsync(
     PersonalityProfile profile)
 {
     var configuredModel = SystemPromptBuilder.GetConfiguredModel();
-    var session = await copilotClient.CreateSessionAsync(new SessionConfig
+    var session = await copilotClient.CreateSessionAsync(new CreateSessionOptions
     {
-        OnPermissionRequest = PermissionHandler.ApproveAll,
+        Permissions = new SessionPermissionOptions { OnRequest = PermissionHandler.ApproveAll },
         Model = configuredModel,
-        Tools = assistantTools,
+        Tools = new SessionToolOptions { Definitions = assistantTools },
         SystemMessage = new SystemMessageConfig
         {
             Content = SystemPromptBuilder.Build(profile)
