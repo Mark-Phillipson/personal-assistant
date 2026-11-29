@@ -340,8 +340,9 @@ if (fableRequestMonitorService.IsConfigured && FableRequestMonitorService.Should
 using var apiServerCancellation = new CancellationTokenSource();
 var apiServerTask = CommandApiServer.StartAsync(
     apiServerCancellation.Token,
-    aiFallback: (command, ct) => HandleAndroidCompanionFallbackAsync(
+    aiFallback: (command, deviceName, ct) => HandleAndroidCompanionFallbackAsync(
         command,
+        deviceName,
         ct,
         copilotClient,
         assistantTools,
@@ -860,6 +861,7 @@ static async Task<CopilotSession> CreateConfiguredSessionAsync(
 
 static async Task<CommandApiServer.AiFallbackResponse> HandleAndroidCompanionFallbackAsync(
     string command,
+    string? deviceName,
     CancellationToken cancellationToken,
     CopilotClient copilotClient,
     ICollection<AIFunctionDeclaration> assistantTools,
@@ -876,7 +878,9 @@ static async Task<CommandApiServer.AiFallbackResponse> HandleAndroidCompanionFal
     {
         await telegram.SendMessageInChunksAsync(
             storedChatId.Value,
-            $"📱 <b>Android command:</b> {System.Net.WebUtility.HtmlEncode(command)}",
+            string.Equals(deviceName, "Talon", StringComparison.OrdinalIgnoreCase)
+                ? $"🎤 <b>Voice command via Bob:</b> {System.Net.WebUtility.HtmlEncode(command)}"
+                : $"📱 <b>Android command:</b> {System.Net.WebUtility.HtmlEncode(command)}",
             cancellationToken);
     }
 
