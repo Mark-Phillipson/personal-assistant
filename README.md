@@ -29,6 +29,7 @@ This project is a personal assistant built on the GitHub Copilot SDK with two ru
    - `play_youtube_top_result`
    - `play_latest_youtube_podcast`
    - `open_spotify_search`
+   - `find_spotify_content` — discover artists, albums, tracks, podcasts, and episodes from partial memories or descriptive clues
    - `play_latest_spotify_album`
    - `play_spotify_focus_music` — explicit Spotify focus music
    - `play_youtube_music_focus` — explicit YouTube Music focus music
