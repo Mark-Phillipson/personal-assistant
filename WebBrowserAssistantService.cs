@@ -577,6 +577,30 @@ internal sealed class WebBrowserAssistantService : IAsyncDisposable
         return OpenInDefaultBrowserAsync(searchUrl, cancellationToken);
     }
 
+    public Task<string> SearchSpotifyContentAsync(
+        string description,
+        string? contentType = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(description))
+        {
+            return Task.FromResult("Please provide whatever details you remember about the Spotify content.");
+        }
+
+        var type = contentType?.Trim().ToLowerInvariant();
+        var searchQuery = type switch
+        {
+            "artist" or "artists" => $"artist {description.Trim()}",
+            "album" or "albums" => $"album {description.Trim()}",
+            "track" or "tracks" or "song" or "songs" => $"track {description.Trim()}",
+            "podcast" or "podcasts" or "show" or "shows" => $"podcast {description.Trim()}",
+            "episode" or "episodes" => $"podcast episode {description.Trim()}",
+            _ => description.Trim()
+        };
+
+        return OpenSpotifySearchAsync(searchQuery, cancellationToken);
+    }
+
     public Task<string> PlaySpotifyFocusMusicAsync(string? activity = null, CancellationToken cancellationToken = default)
     {
         var trimmedActivity = activity?.Trim();
