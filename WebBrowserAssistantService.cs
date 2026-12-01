@@ -566,15 +566,45 @@ internal sealed class WebBrowserAssistantService : IAsyncDisposable
         }
     }
 
-    public Task<string> OpenSpotifySearchAsync(string query, CancellationToken cancellationToken = default)
+    public async Task<string> OpenSpotifySearchAsync(string query, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(query))
         {
-            return Task.FromResult("No Spotify search query provided.");
+            return "No Spotify search query provided.";
         }
 
         var searchUrl = $"https://open.spotify.com/search/{Uri.EscapeDataString(query.Trim())}";
-        return OpenInDefaultBrowserAsync(searchUrl, cancellationToken);
+
+        try
+        {
+            // Spotify is used as an installed Edge app. Reuse its existing page through
+            // the configured Edge CDP connection rather than opening a second browser window.
+            var browser = await GetFormBrowserAsync(cancellationToken);
+            var spotifyPage = browser.Contexts
+                .SelectMany(context => context.Pages)
+                .FirstOrDefault(page =>
+                    Uri.TryCreate(page.Url, UriKind.Absolute, out var pageUri) &&
+                    pageUri.Host.Equals("open.spotify.com", StringComparison.OrdinalIgnoreCase));
+
+            if (spotifyPage is null)
+            {
+                return "I couldn't find your already-open Spotify app in the connected Edge session. " +
+                       "I haven't opened another browser window. Please make sure Spotify is open in the Edge session connected to Bob, then try again.";
+            }
+
+            await spotifyPage.GotoAsync(searchUrl, new PageGotoOptions
+            {
+                WaitUntil = WaitUntilState.DOMContentLoaded,
+                Timeout = _timeoutMs
+            });
+
+            return $"Opened Spotify search in your existing Spotify app: {query.Trim()}";
+        }
+        catch (Exception ex)
+        {
+            return $"I couldn't use the existing Spotify app through the connected Edge session: {ex.Message}. " +
+                   "I haven't opened a separate browser window.";
+        }
     }
 
     public Task<string> SearchSpotifyContentAsync(
