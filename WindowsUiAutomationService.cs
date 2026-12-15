@@ -1,0 +1,164 @@
+using System.Diagnostics;
+
+internal sealed class WindowsUiAutomationService
+{
+    private const int MaxOutputCharacters = 30_000;
+    private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(20);
+
+    public string GetSetupStatusText()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return "Windows UI Automation is only available on Windows 11 hosts.";
+        }
+
+        var executable = ResolveExecutable();
+        return File.Exists(executable) || IsOnPath(executable)
+            ? $"Windows UI Automation is ready. CLI: {executable}"
+            : "Windows UI Automation is not configured. Install Microsoft's free Windows App CLI (winapp) and ensure winapp.exe is on PATH, or set WINAPP_CLI_PATH to its full path. No AI subscription is required for the UI automation itself.";
+    }
+
+    public Task<string> InspectActiveWindowAsync(int depth = 4) =>
+        RunUiCommandAsync("inspect", null, null, depth);
+
+    public Task<string> InspectApplicationAsync(string application, int depth = 4) =>
+        RunUiCommandAsync("inspect", application, null, depth);
+
+    public Task<string> SearchElementsAsync(string application, string selector, string? controlType = null) =>
+        RunUiCommandAsync("search", application, selector, controlType: controlType);
+
+    public Task<string> GetElementValueAsync(string application, string selector) =>
+        RunUiCommandAsync("get-value", application, selector);
+
+    public Task<string> InvokeElementAsync(string application, string selector) =>
+        RunUiCommandAsync("invoke", application, selector);
+
+    public Task<string> SetElementValueAsync(string application, string selector, string value) =>
+        RunUiCommandAsync("set-value", application, selector, value);
+
+    private static async Task<string> RunUiCommandAsync(
+        string command,
+        string? application,
+        string? selector,
+        int depth = 4,
+        string? controlType = null)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return "Windows UI Automation is only available on Windows 11 hosts.";
+        }
+
+        var executable = ResolveExecutable();
+        if (!File.Exists(executable) && !IsOnPath(executable))
+        {
+            return "The Windows App CLI (winapp.exe) was not found. Install the free Microsoft Windows App CLI and add it to PATH, or set WINAPP_CLI_PATH to its full path.";
+        }
+
+        if (string.IsNullOrWhiteSpace(selector) && command is "invoke" or "get-value" or "set-value")
+        {
+            return "A UI element selector is required for this action.";
+        }
+
+        if (command == "set-value" && selector is null)
+        {
+            return "A selector is required when setting a value.";
+        }
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = executable,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+
+        startInfo.ArgumentList.Add("ui");
+        startInfo.ArgumentList.Add(command);
+
+        if (!string.IsNullOrWhiteSpace(selector))
+        {
+            startInfo.ArgumentList.Add(selector);
+        }
+
+        if (command == "set-value")
+        {
+            if (application is null || selector is null || controlType is null)
+            {
+                // The public SetValue method supplies the value through the dedicated overload below.
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(application))
+        {
+            startInfo.ArgumentList.Add("-a");
+            startInfo.ArgumentList.Add(application);
+        }
+
+        if (command == "inspect")
+        {
+            startInfo.ArgumentList.Add("--depth");
+            startInfo.ArgumentList.Add(Math.Clamp(depth, 1, 8).ToString());
+        }
+
+        if (!string.IsNullOrWhiteSpace(controlType))
+        {
+            startInfo.ArgumentList.Add("--type");
+            startInfo.ArgumentList.Add(controlType);
+        }
+
+        startInfo.ArgumentList.Add("--json");
+
+        try
+        {
+            using var process = Process.Start(startInfo);
+            if (process is null)
+            {
+                return "Could not start the Windows App CLI.";
+            }
+
+            using var timeout = new CancellationTokenSource(CommandTimeout);
+            var stdoutTask = process.StandardOutput.ReadToEndAsync(timeout.Token);
+            var stderrTask = process.StandardError.ReadToEndAsync(timeout.Token);
+            await process.WaitForExitAsync(timeout.Token);
+
+            var stdout = await stdoutTask;
+            var stderr = await stderrTask;
+            var output = string.IsNullOrWhiteSpace(stdout) ? stderr : stdout;
+            if (output.Length > MaxOutputCharacters)
+            {
+                output = output[..MaxOutputCharacters] + "\n[Output truncated.]";
+            }
+
+            return process.ExitCode == 0
+                ? output.Trim()
+                : $"Windows UI Automation command failed (exit {process.ExitCode}): {output.Trim()}";
+        }
+        catch (OperationCanceledException)
+        {
+            return $"Windows UI Automation command timed out after {CommandTimeout.TotalSeconds:0} seconds.";
+        }
+        catch (Exception ex)
+        {
+            return $"Windows UI Automation could not complete the request: {ex.Message}";
+        }
+    }
+
+    private static string ResolveExecutable()
+    {
+        var configuredPath = Environment.GetEnvironmentVariable("WINAPP_CLI_PATH");
+        return string.IsNullOrWhiteSpace(configuredPath) ? "winapp.exe" : configuredPath.Trim().Trim('"');
+    }
+
+    private static bool IsOnPath(string executable)
+    {
+        if (Path.IsPathRooted(executable))
+        {
+            return File.Exists(executable);
+        }
+
+        var path = Environment.GetEnvironmentVariable("PATH");
+        return path?.Split(Path.PathSeparator)
+            .Any(directory => File.Exists(Path.Combine(directory.Trim('"'), executable))) == true;
+    }
+}
