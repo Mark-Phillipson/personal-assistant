@@ -263,6 +263,37 @@ The repo now has a first-pass `DesktopAutomationService` that is meant to prove 
 
 That gives you a practical baseline for comparing desktop control with the Talon workflow.
 
+## General Windows application automation
+
+The next increment adds `WindowsUiAutomationService`, which connects Bob to Microsoft's free Windows App CLI (`winapp`) rather than hard-coding support for individual applications.
+
+Bob now has tools to:
+
+- inspect the accessible UI tree of a running application
+- search for controls by visible text, AutomationId, selector, or control type
+- read a control's current value
+- set a text/value field
+- invoke a button, menu item, or other invokable control
+
+The target can be an application process name or a visible window title. Examples include `notepad`, `msedge`, `devenv`, and `Calculator`.
+
+### Host setup
+
+Install Microsoft's Windows App CLI from the official [winappCli GitHub repository](https://github.com/microsoft/winappCli), and make sure `winapp.exe` is available on PATH. Alternatively, set `WINAPP_CLI_PATH` to the full path of the executable. Bob reports whether the CLI is available through `windows_ui_automation_status`.
+
+No new AI subscription or paid automation package is required. The CLI uses Windows UI Automation. Its inspect/search/get-value/set-value/invoke commands operate through accessibility patterns where supported; visual or coordinate-based interaction remains a fallback for applications that expose little or no accessibility information.
+
+### Safety and limitations
+
+- Inspect and search are read-only.
+- Setting a value or invoking a control must follow the user's explicit instruction.
+- Bob must ask before submitting/sending, deleting, purchasing, or other consequential actions.
+- Each CLI call has a 20-second timeout and output is capped.
+- Windows UI Automation works across many Win32, WinForms, WPF, Electron, and WinUI applications, but no automation framework can guarantee that every custom-drawn control exposes usable accessibility information.
+- Input-injection operations still require an unlocked interactive desktop and the target window in the foreground.
+
+This is the first general-purpose accessibility layer. The next stages are screenshot/visual fallback for inaccessible controls, then a guarded observe → act → verify loop so Bob can complete multi-step tasks across applications.
+
 If you want, I can sketch out the **actual C# architecture for adding a `ComputerTools` service to your existing GitHub Copilot SDK project**, including the first `FindFiles` and `NotifyUser` tools.
 
 [1]: https://github.com/github/copilot-sdk/blob/main/docs/getting-started.md?utm_source=chatgpt.com "copilot-sdk/docs/getting-started.md at main · github/copilot-sdk · GitHub"
