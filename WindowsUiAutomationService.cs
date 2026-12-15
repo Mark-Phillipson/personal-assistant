@@ -107,9 +107,10 @@ internal sealed class WindowsUiAutomationService
 
         startInfo.ArgumentList.Add("--json");
 
+        Process? process = null;
         try
         {
-            using var process = Process.Start(startInfo);
+            process = Process.Start(startInfo);
             if (process is null)
             {
                 return "Could not start the Windows App CLI.";
@@ -125,7 +126,7 @@ internal sealed class WindowsUiAutomationService
             var output = string.IsNullOrWhiteSpace(stdout) ? stderr : stdout;
             if (output.Length > MaxOutputCharacters)
             {
-                output = output[..MaxOutputCharacters] + "\\n[Output truncated.]";
+                output = output[..MaxOutputCharacters] + "\n[Output truncated.]";
             }
 
             return process.ExitCode == 0
@@ -134,7 +135,23 @@ internal sealed class WindowsUiAutomationService
         }
         catch (OperationCanceledException)
         {
+            try
+            {
+                if (process is { HasExited: false })
+                {
+                    process.Kill(entireProcessTree: true);
+                }
+            }
+            catch
+            {
+                // The process may have exited while the timeout was being handled.
+            }
+
             return $"Windows UI Automation command timed out after {CommandTimeout.TotalSeconds:0} seconds.";
+        }
+        finally
+        {
+            process?.Dispose();
         }
         catch (Exception ex)
         {
