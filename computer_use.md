@@ -279,7 +279,7 @@ The target can be an application process name or a visible window title. Example
 
 ### Host setup
 
-Install Microsoft's Windows App CLI from the official [winappCli GitHub repository](https://github.com/microsoft/winappCli), and make sure `winapp.exe` is available on PATH. Alternatively, set `WINAPP_CLI_PATH` to the full path of the executable. Bob reports whether the CLI is available through `windows_ui_automation_status`.
+Install Microsoft's Windows App CLI from an elevated or normal Terminal using `winget install Microsoft.winappcli --source winget` (see the [official installation instructions](https://github.com/microsoft/WinAppCli#-installation)). It is currently a **Public Preview** product, so expect occasional CLI changes. Make sure `winapp.exe` is available on PATH. Alternatively, set `WINAPP_CLI_PATH` to the full path of the executable. Bob reports whether the CLI is available through `windows_ui_automation_status`.
 
 No new AI subscription or paid automation package is required. The CLI uses Windows UI Automation. Its inspect/search/get-value/set-value/invoke commands operate through accessibility patterns where supported; visual or coordinate-based interaction remains a fallback for applications that expose little or no accessibility information.
 
