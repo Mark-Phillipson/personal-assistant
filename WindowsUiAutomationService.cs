@@ -13,16 +13,13 @@ internal sealed class WindowsUiAutomationService
         }
 
         var executable = ResolveExecutable();
-        return File.Exists(executable) || IsOnPath(executable)
+        return IsExecutableAvailable(executable)
             ? $"Windows UI Automation is ready. CLI: {executable}"
-            : "Windows UI Automation is not configured. Install Microsoft's free Windows App CLI (winapp) and ensure winapp.exe is on PATH, or set WINAPP_CLI_PATH to its full path. No AI subscription is required for the UI automation itself.";
+            : "Windows UI Automation is not configured. Install Microsoft's free Windows App CLI (winapp) and ensure winapp.exe is on PATH, or set WINAPP_CLI_PATH to its full path. No additional AI subscription is required.";
     }
 
-    public Task<string> InspectActiveWindowAsync(int depth = 4) =>
-        RunUiCommandAsync("inspect", null, null, depth);
-
     public Task<string> InspectApplicationAsync(string application, int depth = 4) =>
-        RunUiCommandAsync("inspect", application, null, depth);
+        RunUiCommandAsync("inspect", application, depth: depth);
 
     public Task<string> SearchElementsAsync(string application, string selector, string? controlType = null) =>
         RunUiCommandAsync("search", application, selector, controlType: controlType);
@@ -38,8 +35,9 @@ internal sealed class WindowsUiAutomationService
 
     private static async Task<string> RunUiCommandAsync(
         string command,
-        string? application,
-        string? selector,
+        string application,
+        string? selector = null,
+        string? value = null,
         int depth = 4,
         string? controlType = null)
     {
@@ -48,20 +46,26 @@ internal sealed class WindowsUiAutomationService
             return "Windows UI Automation is only available on Windows 11 hosts.";
         }
 
+        if (string.IsNullOrWhiteSpace(application))
+        {
+            return "Specify an application process name or window title.";
+        }
+
+        if (command is "invoke" or "get-value" or "set-value" or "search"
+            && string.IsNullOrWhiteSpace(selector))
+        {
+            return "A UI element selector is required for this command.";
+        }
+
+        if (command == "set-value" && value is null)
+        {
+            return "A value is required when setting a UI element.";
+        }
+
         var executable = ResolveExecutable();
-        if (!File.Exists(executable) && !IsOnPath(executable))
+        if (!IsExecutableAvailable(executable))
         {
-            return "The Windows App CLI (winapp.exe) was not found. Install the free Microsoft Windows App CLI and add it to PATH, or set WINAPP_CLI_PATH to its full path.";
-        }
-
-        if (string.IsNullOrWhiteSpace(selector) && command is "invoke" or "get-value" or "set-value")
-        {
-            return "A UI element selector is required for this action.";
-        }
-
-        if (command == "set-value" && selector is null)
-        {
-            return "A selector is required when setting a value.";
+            return "The Windows App CLI (winapp.exe) was not found. Install Microsoft's free Windows App CLI and add it to PATH, or set WINAPP_CLI_PATH to its full path.";
         }
 
         var startInfo = new ProcessStartInfo
@@ -83,17 +87,11 @@ internal sealed class WindowsUiAutomationService
 
         if (command == "set-value")
         {
-            if (application is null || selector is null || controlType is null)
-            {
-                // The public SetValue method supplies the value through the dedicated overload below.
-            }
+            startInfo.ArgumentList.Add(value!);
         }
 
-        if (!string.IsNullOrWhiteSpace(application))
-        {
-            startInfo.ArgumentList.Add("-a");
-            startInfo.ArgumentList.Add(application);
-        }
+        startInfo.ArgumentList.Add("-a");
+        startInfo.ArgumentList.Add(application);
 
         if (command == "inspect")
         {
@@ -127,7 +125,7 @@ internal sealed class WindowsUiAutomationService
             var output = string.IsNullOrWhiteSpace(stdout) ? stderr : stdout;
             if (output.Length > MaxOutputCharacters)
             {
-                output = output[..MaxOutputCharacters] + "\n[Output truncated.]";
+                output = output[..MaxOutputCharacters] + "\\n[Output truncated.]";
             }
 
             return process.ExitCode == 0
@@ -150,7 +148,7 @@ internal sealed class WindowsUiAutomationService
         return string.IsNullOrWhiteSpace(configuredPath) ? "winapp.exe" : configuredPath.Trim().Trim('"');
     }
 
-    private static bool IsOnPath(string executable)
+    private static bool IsExecutableAvailable(string executable)
     {
         if (Path.IsPathRooted(executable))
         {
