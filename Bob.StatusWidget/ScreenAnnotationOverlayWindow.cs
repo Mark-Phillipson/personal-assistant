@@ -13,7 +13,15 @@ internal sealed class ScreenAnnotationOverlayWindow : Window
     private const int WsExTransparent = 0x00000020;
     private const int WsExNoActivate = 0x08000000;
     private const int WsExToolWindow = 0x00000080;
+    private const int SmXVirtualScreen = 76;
+    private const int SmYVirtualScreen = 77;
+    private const int SmCxVirtualScreen = 78;
+    private const int SmCyVirtualScreen = 79;
     private readonly Canvas _canvas = new();
+    private int _virtualLeft;
+    private int _virtualTop;
+    private double _scaleX = 1;
+    private double _scaleY = 1;
     private readonly Dictionary<Guid, CancellationTokenSource> _expiryTokens = new();
 
     public ScreenAnnotationOverlayWindow()
@@ -44,6 +52,8 @@ internal sealed class ScreenAnnotationOverlayWindow : Window
             return "All screen annotations cleared.";
         }
 
+        if (!IsVisible)
+            Show();
         UpdateVirtualScreenBounds();
         var color = GetBrush(command.Color);
         var id = Guid.NewGuid();
@@ -60,8 +70,9 @@ internal sealed class ScreenAnnotationOverlayWindow : Window
                     StrokeThickness = 4,
                     Fill = Brushes.Transparent
                 };
-                Canvas.SetLeft(element, command.A - SystemParameters.VirtualScreenLeft);
-                Canvas.SetTop(element, command.B - SystemParameters.VirtualScreenTop);
+                var position = ToCanvasPoint(command.A, command.B);
+                Canvas.SetLeft(element, position.X);
+                Canvas.SetTop(element, position.Y);
                 break;
 
             case "arrow":
@@ -95,9 +106,6 @@ internal sealed class ScreenAnnotationOverlayWindow : Window
         }
 
         _canvas.Children.Add(element);
-        if (!IsVisible)
-            Show();
-
         if (command.DurationSeconds > 0)
         {
             var expiry = new CancellationTokenSource();
@@ -110,10 +118,12 @@ internal sealed class ScreenAnnotationOverlayWindow : Window
 
     private UIElement CreateArrow(int startX, int startY, int endX, int endY, Brush brush)
     {
-        var x1 = startX - SystemParameters.VirtualScreenLeft;
-        var y1 = startY - SystemParameters.VirtualScreenTop;
-        var x2 = endX - SystemParameters.VirtualScreenLeft;
-        var y2 = endY - SystemParameters.VirtualScreenTop;
+        var start = ToCanvasPoint(startX, startY);
+        var end = ToCanvasPoint(endX, endY);
+        var x1 = start.X;
+        var y1 = start.Y;
+        var x2 = end.X;
+        var y2 = end.Y;
         var group = new Canvas { IsHitTestVisible = false, Width = Width, Height = Height };
         group.Children.Add(new Line { X1 = x1, Y1 = y1, X2 = x2, Y2 = y2, Stroke = brush, StrokeThickness = 4 });
         var angle = Math.Atan2(y2 - y1, x2 - x1);
@@ -173,12 +183,23 @@ internal sealed class ScreenAnnotationOverlayWindow : Window
         Hide();
     }
 
+    private Point ToCanvasPoint(int screenX, int screenY) =>
+        new((screenX - _virtualLeft) / _scaleX, (screenY - _virtualTop) / _scaleY);
+
     private void UpdateVirtualScreenBounds()
     {
-        Left = SystemParameters.VirtualScreenLeft;
-        Top = SystemParameters.VirtualScreenTop;
-        Width = Math.Max(1, SystemParameters.VirtualScreenWidth);
-        Height = Math.Max(1, SystemParameters.VirtualScreenHeight);
+        var dpi = VisualTreeHelper.GetDpi(this);
+        _scaleX = Math.Max(1, dpi.DpiScaleX);
+        _scaleY = Math.Max(1, dpi.DpiScaleY);
+        _virtualLeft = GetSystemMetrics(SmXVirtualScreen);
+        _virtualTop = GetSystemMetrics(SmYVirtualScreen);
+        var pixelWidth = Math.Max(1, GetSystemMetrics(SmCxVirtualScreen));
+        var pixelHeight = Math.Max(1, GetSystemMetrics(SmCyVirtualScreen));
+
+        Left = _virtualLeft / _scaleX;
+        Top = _virtualTop / _scaleY;
+        Width = pixelWidth / _scaleX;
+        Height = pixelHeight / _scaleY;
     }
 
     private static Brush GetBrush(string name) => name switch
@@ -192,6 +213,9 @@ internal sealed class ScreenAnnotationOverlayWindow : Window
         "White" => Brushes.White,
         _ => Brushes.Red
     };
+
+    [DllImport("user32.dll", EntryPoint = "GetSystemMetrics")]
+    private static extern int GetSystemMetrics(int index);
 
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
     private static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int nIndex);
