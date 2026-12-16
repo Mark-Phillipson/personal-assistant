@@ -26,8 +26,6 @@ public partial class MainWindow : Window
         Loaded += async (_, _) => await ListenForBobAsync();
     }
 
-    protected override bool ShowWithoutActivation => true;
-
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
