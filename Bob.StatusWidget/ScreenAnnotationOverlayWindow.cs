@@ -1,0 +1,196 @@
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using System.Windows.Controls;
+
+namespace Bob.StatusWidget;
+
+internal sealed class ScreenAnnotationOverlayWindow : Window
+{
+    private const int GwlExStyle = -20;
+    private const int WsExTransparent = 0x00000020;
+    private const int WsExNoActivate = 0x08000000;
+    private const int WsExToolWindow = 0x00000080;
+    private readonly Canvas _canvas = new();
+    private readonly Dictionary<Guid, CancellationTokenSource> _expiryTokens = new();
+
+    public ScreenAnnotationOverlayWindow()
+    {
+        WindowStyle = WindowStyle.None;
+        ResizeMode = ResizeMode.NoResize;
+        AllowsTransparency = true;
+        Background = Brushes.Transparent;
+        ShowInTaskbar = false;
+        ShowActivated = false;
+        Topmost = true;
+        IsHitTestVisible = false;
+        Content = _canvas;
+        UpdateVirtualScreenBounds();
+        SourceInitialized += (_, _) =>
+        {
+            var handle = new WindowInteropHelper(this).Handle;
+            var style = GetWindowLongPtr(handle, GwlExStyle).ToInt64();
+            SetWindowLongPtr(handle, GwlExStyle, new IntPtr(style | WsExTransparent | WsExNoActivate | WsExToolWindow));
+        };
+    }
+
+    public string Apply(AnnotationCommand command)
+    {
+        if (command.Type == "clear")
+        {
+            ClearAnnotations();
+            return "All screen annotations cleared.";
+        }
+
+        UpdateVirtualScreenBounds();
+        var color = GetBrush(command.Color);
+        var id = Guid.NewGuid();
+        UIElement element;
+
+        switch (command.Type)
+        {
+            case "rectangle":
+                element = new Rectangle
+                {
+                    Width = command.C,
+                    Height = command.D,
+                    Stroke = color,
+                    StrokeThickness = 4,
+                    Fill = Brushes.Transparent
+                };
+                Canvas.SetLeft(element, command.A - SystemParameters.VirtualScreenLeft);
+                Canvas.SetTop(element, command.B - SystemParameters.VirtualScreenTop);
+                break;
+
+            case "arrow":
+                element = CreateArrow(command.A, command.B, command.C, command.D, color);
+                break;
+
+            case "label":
+                element = new Border
+                {
+                    Background = new SolidColorBrush(Color.FromArgb(225, 25, 25, 25)),
+                    BorderBrush = color,
+                    BorderThickness = new Thickness(2),
+                    CornerRadius = new CornerRadius(4),
+                    Padding = new Thickness(8, 4, 8, 4),
+                    Child = new TextBlock
+                    {
+                        Text = command.Text,
+                        Foreground = Brushes.White,
+                        FontSize = 18,
+                        FontWeight = FontWeights.Bold,
+                        TextWrapping = TextWrapping.Wrap,
+                        MaxWidth = 420
+                    }
+                };
+                Canvas.SetLeft(element, command.A - SystemParameters.VirtualScreenLeft);
+                Canvas.SetTop(element, command.B - SystemParameters.VirtualScreenTop);
+                break;
+
+            default:
+                return "Unsupported annotation type.";
+        }
+
+        _canvas.Children.Add(element);
+        if (!IsVisible)
+            Show();
+
+        if (command.DurationSeconds > 0)
+        {
+            var expiry = new CancellationTokenSource();
+            _expiryTokens[id] = expiry;
+            _ = RemoveAfterDelayAsync(element, id, command.DurationSeconds, expiry.Token);
+        }
+
+        return $"Screen {command.Type} annotation displayed.";
+    }
+
+    private UIElement CreateArrow(int startX, int startY, int endX, int endY, Brush brush)
+    {
+        var x1 = startX - SystemParameters.VirtualScreenLeft;
+        var y1 = startY - SystemParameters.VirtualScreenTop;
+        var x2 = endX - SystemParameters.VirtualScreenLeft;
+        var y2 = endY - SystemParameters.VirtualScreenTop;
+        var group = new Canvas { IsHitTestVisible = false };
+        group.Children.Add(new Line { X1 = x1, Y1 = y1, X2 = x2, Y2 = y2, Stroke = brush, StrokeThickness = 4 });
+        var angle = Math.Atan2(y2 - y1, x2 - x1);
+        const double headLength = 18;
+        const double headAngle = Math.PI / 6;
+        group.Children.Add(new Line
+        {
+            X1 = x2, Y1 = y2,
+            X2 = x2 - headLength * Math.Cos(angle - headAngle),
+            Y2 = y2 - headLength * Math.Sin(angle - headAngle),
+            Stroke = brush, StrokeThickness = 4
+        });
+        group.Children.Add(new Line
+        {
+            X1 = x2, Y1 = y2,
+            X2 = x2 - headLength * Math.Cos(angle + headAngle),
+            Y2 = y2 - headLength * Math.Sin(angle + headAngle),
+            Stroke = brush, StrokeThickness = 4
+        });
+        return group;
+    }
+
+    private async Task RemoveAfterDelayAsync(UIElement element, Guid id, int seconds, CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(seconds), token);
+            await Dispatcher.InvokeAsync(() => _canvas.Children.Remove(element));
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            if (_expiryTokens.Remove(id, out var expiry))
+                expiry.Dispose();
+            if (_canvas.Children.Count == 0)
+                await Dispatcher.InvokeAsync(Hide);
+        }
+    }
+
+    private void ClearAnnotations()
+    {
+        foreach (var expiry in _expiryTokens.Values)
+        {
+            expiry.Cancel();
+            expiry.Dispose();
+        }
+        _expiryTokens.Clear();
+        _canvas.Children.Clear();
+        Hide();
+    }
+
+    private void UpdateVirtualScreenBounds()
+    {
+        Left = SystemParameters.VirtualScreenLeft;
+        Top = SystemParameters.VirtualScreenTop;
+        Width = Math.Max(1, SystemParameters.VirtualScreenWidth);
+        Height = Math.Max(1, SystemParameters.VirtualScreenHeight);
+    }
+
+    private static Brush GetBrush(string name) => name switch
+    {
+        "Orange" => Brushes.Orange,
+        "Yellow" => Brushes.Yellow,
+        "Green" => Brushes.Lime,
+        "Blue" => Brushes.DeepSkyBlue,
+        "Cyan" => Brushes.Cyan,
+        "Magenta" => Brushes.Magenta,
+        "White" => Brushes.White,
+        _ => Brushes.Red
+    };
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    private static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int nIndex);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+    private static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
+
+    internal sealed record AnnotationCommand(
+        string Type, int A, int B, int C, int D, string Color, string? Text, int DurationSeconds);
+}
