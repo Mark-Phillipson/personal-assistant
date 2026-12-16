@@ -1,0 +1,118 @@
+using System.IO;
+using System.IO.Pipes;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Threading;
+
+namespace Bob.StatusWidget;
+
+public partial class MainWindow : Window
+{
+    private const int GwlExStyle = -20;
+    private const int WsExNoActivate = 0x08000000;
+    private const int WsExToolWindow = 0x00000080;
+    private readonly DispatcherTimer _elapsedTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private DateTimeOffset _startedAt = DateTimeOffset.UtcNow;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        _elapsedTimer.Tick += (_, _) => UpdateElapsed();
+        _elapsedTimer.Start();
+        Loaded += async (_, _) => await ListenForBobAsync();
+    }
+
+    protected override bool ShowWithoutActivation => true;
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        var handle = new WindowInteropHelper(this).Handle;
+        var style = GetWindowLongPtr(handle, GwlExStyle).ToInt64();
+        SetWindowLongPtr(handle, GwlExStyle, new IntPtr(style | WsExNoActivate | WsExToolWindow));
+    }
+
+    private async Task ListenForBobAsync()
+    {
+        while (true)
+        {
+            try
+            {
+                await using var pipe = new NamedPipeClientStream(
+                    ".", "BobActivityStatus", PipeDirection.In, PipeOptions.Asynchronous);
+                await pipe.ConnectAsync(3000);
+                using var reader = new StreamReader(pipe, Encoding.UTF8);
+                while (pipe.IsConnected)
+                {
+                    var line = await reader.ReadLineAsync();
+                    if (line is null)
+                        break;
+
+                    var snapshot = JsonSerializer.Deserialize<ActivitySnapshot>(line,
+                        new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                    if (snapshot is not null)
+                        Dispatcher.Invoke(() => ApplySnapshot(snapshot));
+                }
+            }
+            catch (TimeoutException)
+            {
+                // Bob may not have started yet.
+            }
+            catch (IOException)
+            {
+                // Reconnect after Bob restarts or the pipe closes.
+            }
+            catch (Exception ex)
+            {
+                Dispatcher.Invoke(() => DetailText.Text = $"Waiting for Bob: {ex.Message}");
+            }
+
+            await Task.Delay(1500);
+        }
+    }
+
+    private void ApplySnapshot(ActivitySnapshot snapshot)
+    {
+        StateText.Text = snapshot.State.ToUpperInvariant();
+        StateText.Foreground = snapshot.State.Equals("Error", StringComparison.OrdinalIgnoreCase)
+            ? System.Windows.Media.Brushes.Firebrick
+            : snapshot.State.Equals("Working", StringComparison.OrdinalIgnoreCase)
+                ? System.Windows.Media.Brushes.DarkOrange
+                : System.Windows.Media.Brushes.ForestGreen;
+
+        ActivityText.Text = snapshot.Activity;
+        TargetText.Text = string.IsNullOrWhiteSpace(snapshot.Application) ? string.Empty : snapshot.Application;
+        DetailText.Text = snapshot.Detail ?? string.Empty;
+        LastActionText.Text = string.IsNullOrWhiteSpace(snapshot.LastAction)
+            ? string.Empty
+            : $"Last action: {snapshot.LastAction}";
+        _startedAt = snapshot.StartedAt;
+        UpdateElapsed();
+    }
+
+    private void UpdateElapsed()
+    {
+        var elapsed = DateTimeOffset.UtcNow - _startedAt;
+        ElapsedText.Text = elapsed.TotalHours >= 1
+            ? elapsed.ToString(@"h\:mm\:ss")
+            : elapsed.ToString(@"mm\:ss");
+    }
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    private static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int nIndex);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+    private static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
+
+    private sealed record ActivitySnapshot(
+        string State,
+        string Activity,
+        string? Application,
+        string? Detail,
+        string? LastAction,
+        DateTimeOffset StartedAt,
+        DateTimeOffset UpdatedAt);
+}
