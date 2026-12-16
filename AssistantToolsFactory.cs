@@ -26,10 +26,52 @@ internal static class AssistantToolsFactory
         ClipboardHistoryService clipboardHistoryService,
         GitHubTodosService gitHubTodosService,
         ComputerToolsService computerToolsService,
-        DesktopAutomationService desktopAutomationService)
+        DesktopAutomationService desktopAutomationService,
+        WindowsUiAutomationService windowsUiAutomationService)
     {
         var tools = new List<AIFunction>
         {
+            AIFunctionFactory.Create(
+                () => windowsUiAutomationService.GetSetupStatusText(),
+                "windows_ui_automation_status",
+                "Check whether the Windows App CLI is installed and available for generic Windows UI Automation."),
+            AIFunctionFactory.Create(
+                async (
+                    [Description("Application process name or visible window title, for example notepad, msedge, devenv, or Calculator")] string application,
+                    [Description("Maximum UI tree depth to inspect (1-8, default 4)")] int depth = 4) =>
+                    await windowsUiAutomationService.InspectApplicationAsync(application, depth),
+                "inspect_windows_application",
+                "Read-only: inspect the accessible UI tree of any running Windows application. Use this before choosing controls to interact with."),
+            AIFunctionFactory.Create(
+                async (
+                    [Description("Application process name or visible window title")] string application,
+                    [Description("Text, AutomationId, or selector returned by inspect_windows_application")] string selector,
+                    [Description("Optional UI control type such as Button, Edit, Text, ComboBox, or MenuItem")] string? controlType = null) =>
+                    await windowsUiAutomationService.SearchElementsAsync(application, selector, controlType),
+                "search_windows_ui",
+                "Read-only: find matching accessible controls in a Windows application. Prefer selectors returned by inspect_windows_application."),
+            AIFunctionFactory.Create(
+                async (
+                    [Description("Application process name or visible window title")] string application,
+                    [Description("Exact selector returned by inspect_windows_application or search_windows_ui")] string selector) =>
+                    await windowsUiAutomationService.GetElementValueAsync(application, selector),
+                "get_windows_ui_value",
+                "Read the current value of a UI element without changing the application."),
+            AIFunctionFactory.Create(
+                async (
+                    [Description("Application process name or visible window title")] string application,
+                    [Description("Exact selector returned by inspect_windows_application or search_windows_ui")] string selector,
+                    [Description("New value to enter into the selected control")] string value) =>
+                    await windowsUiAutomationService.SetElementValueAsync(application, selector, value),
+                "set_windows_ui_value",
+                "Set the value of an accessible control. Only do this when the user has asked for the change; verify the result with get_windows_ui_value."),
+            AIFunctionFactory.Create(
+                async (
+                    [Description("Application process name or visible window title")] string application,
+                    [Description("Exact selector returned by inspect_windows_application or search_windows_ui")] string selector) =>
+                    await windowsUiAutomationService.InvokeElementAsync(application, selector),
+                "invoke_windows_ui_element",
+                "Invoke an accessible control such as a button or menu item. Use only after inspecting the target. Ask the user before actions that submit, send, delete, purchase, or otherwise have significant consequences."),
             AIFunctionFactory.Create(
                 ([Description("Optional email address that should own Gmail access")] string? expectedAccount = null) =>
                     gmailService.GetSetupStatus(expectedAccount),
