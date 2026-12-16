@@ -902,6 +902,7 @@ static async Task<CommandApiServer.AiFallbackResponse> HandleAndroidCompanionFal
     var trackedToolCalls = new HashSet<string>(StringComparer.Ordinal);
     var syncRoot = new object();
     string? _lastCompletedTool = null;
+    string? lastStartedTool = null;
 
     var session = await CreateConfiguredSessionAsync(copilotClient, assistantTools, defaultPersonality);
     using var startSubscription = session.On<ToolExecutionStartEvent>(start =>
@@ -910,6 +911,7 @@ static async Task<CommandApiServer.AiFallbackResponse> HandleAndroidCompanionFal
         if (string.IsNullOrWhiteSpace(toolName))
             return;
 
+        lastStartedTool = toolName;
         _ = bobActivityService.SetStatusAsync(
             "Working",
             $"Using {toolName}",
@@ -928,7 +930,7 @@ static async Task<CommandApiServer.AiFallbackResponse> HandleAndroidCompanionFal
 
     using var completeSubscription = session.On<ToolExecutionCompleteEvent>(complete =>
     {
-        var toolName = complete.Data?.ToolName ?? "Tool action";
+        var toolName = lastStartedTool ?? "Tool action";
         _lastCompletedTool = toolName;
         _ = bobActivityService.SetStatusAsync(
             "Working",
