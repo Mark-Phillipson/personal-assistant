@@ -78,7 +78,7 @@ internal sealed class BobActivityService
     private async Task WriteSnapshotAsync(ActivitySnapshot snapshot, CancellationToken cancellationToken)
     {
         var pipe = _pipe;
-        if (pipe is null || !pipe.IsConnected)
+        if (pipe is null)
             return;
 
         await _writeLock.WaitAsync(cancellationToken);
@@ -92,7 +92,7 @@ internal sealed class BobActivityService
             await pipe.WriteAsync(bytes, cancellationToken);
             await pipe.FlushAsync(cancellationToken);
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException)
         {
             _pipe = null;
         }
