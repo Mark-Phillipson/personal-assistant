@@ -235,6 +235,13 @@ internal static class AssistantToolsFactory
                 "open_spotify_search",
                 "Open Spotify search in the host machine browser for a query. Use this when the user wants Spotify content but exact API-controlled playback is not available."),
             AIFunctionFactory.Create(
+                async (
+                    [Description("Any clues the user remembers: a partial artist, album, song or podcast name; a lyric fragment; genre; approximate decade; cover description; collaborator; or topic. Do not require an exact title.")] string description,
+                    [Description("Optional content type: artist, album, track, podcast, or episode. Leave empty when uncertain.")] string? contentType = null) =>
+                    await webBrowserService.SearchSpotifyContentAsync(description, contentType),
+                "find_spotify_content",
+                "Find Spotify content from incomplete memories or approximate descriptions. Searches Spotify for likely artists, albums, tracks, podcasts or episodes and opens the results in the host browser. Use when the user cannot remember the full name or exact spelling. This searches Spotify's own interface; do not claim to have verified the result list."),
+            AIFunctionFactory.Create(
                 async ([Description("Artist name to find the latest Spotify album for (for example: Metallica)")] string artistName) =>
                     await webBrowserService.PlayLatestSpotifyAlbumAsync(artistName),
                 "play_latest_spotify_album",

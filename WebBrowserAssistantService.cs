@@ -574,7 +574,34 @@ internal sealed class WebBrowserAssistantService : IAsyncDisposable
         }
 
         var searchUrl = $"https://open.spotify.com/search/{Uri.EscapeDataString(query.Trim())}";
+
+        // Proof of concept: use Spotify's normal web search in the default browser.
+        // Keep this deliberately simple; no Spotify API, CDP, or app detection.
         return OpenInDefaultBrowserAsync(searchUrl, cancellationToken);
+    }
+
+    public Task<string> SearchSpotifyContentAsync(
+        string description,
+        string? contentType = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(description))
+        {
+            return Task.FromResult("Please provide whatever details you remember about the Spotify content.");
+        }
+
+        var type = contentType?.Trim().ToLowerInvariant();
+        var searchQuery = type switch
+        {
+            "artist" or "artists" => $"artist {description.Trim()}",
+            "album" or "albums" => $"album {description.Trim()}",
+            "track" or "tracks" or "song" or "songs" => $"track {description.Trim()}",
+            "podcast" or "podcasts" or "show" or "shows" => $"podcast {description.Trim()}",
+            "episode" or "episodes" => $"podcast episode {description.Trim()}",
+            _ => description.Trim()
+        };
+
+        return OpenSpotifySearchAsync(searchQuery, cancellationToken);
     }
 
     public Task<string> PlaySpotifyFocusMusicAsync(string? activity = null, CancellationToken cancellationToken = default)
