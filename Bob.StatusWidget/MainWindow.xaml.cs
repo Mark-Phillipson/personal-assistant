@@ -124,8 +124,8 @@ public partial class MainWindow : Window
     {
         var elapsed = (_completedAt ?? DateTimeOffset.UtcNow) - _startedAt;
         ElapsedText.Text = elapsed.TotalHours >= 1
-            ? elapsed.ToString(@"h\\:mm\\:ss")
-            : elapsed.ToString(@"mm\\:ss");
+            ? elapsed.ToString(@"h\:mm\:ss")
+            : elapsed.ToString(@"mm\:ss");
     }
 
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
