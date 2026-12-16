@@ -4,7 +4,7 @@
         Title="Bob Activity"
         Width="360" Height="230"
         MinWidth="320" MinHeight="210"
-        WindowStyle="ToolWindow"
+        WindowStyle="SingleBorderWindow"
         ResizeMode="CanResizeWithGrip"
         Topmost="True"
         ShowActivated="False"
