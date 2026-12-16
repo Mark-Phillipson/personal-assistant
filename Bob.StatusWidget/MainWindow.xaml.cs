@@ -18,13 +18,21 @@ public partial class MainWindow : Window
     private DateTimeOffset _startedAt = DateTimeOffset.UtcNow;
     private DateTimeOffset? _completedAt;
     private bool _isCompact;
+    private readonly ScreenAnnotationOverlayWindow _annotationOverlay = new();
+    private readonly ScreenAnnotationPipeServer _annotationPipeServer = new();
+    private readonly CancellationTokenSource _annotationCancellation = new();
 
     public MainWindow()
     {
         InitializeComponent();
         _elapsedTimer.Tick += (_, _) => UpdateElapsed();
         _elapsedTimer.Start();
-        Loaded += async (_, _) => await ListenForBobAsync();
+        Loaded += async (_, _) =>
+        {
+            _ = _annotationPipeServer.RunAsync(_annotationOverlay, _annotationCancellation.Token);
+            await ListenForBobAsync();
+        };
+        Closed += (_, _) => _annotationCancellation.Cancel();
     }
 
     protected override void OnSourceInitialized(EventArgs e)
