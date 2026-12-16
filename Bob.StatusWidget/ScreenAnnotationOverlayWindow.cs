@@ -46,6 +46,9 @@ internal sealed class ScreenAnnotationOverlayWindow : Window
 
     public string Apply(AnnotationCommand command)
     {
+        if (command.Type == "status")
+            return "Screen annotation overlay is ready.";
+
         if (command.Type == "clear")
         {
             ClearAnnotations();
