@@ -114,7 +114,7 @@ internal sealed class ScreenAnnotationOverlayWindow : Window
         var y1 = startY - SystemParameters.VirtualScreenTop;
         var x2 = endX - SystemParameters.VirtualScreenLeft;
         var y2 = endY - SystemParameters.VirtualScreenTop;
-        var group = new Canvas { IsHitTestVisible = false };
+        var group = new Canvas { IsHitTestVisible = false, Width = Width, Height = Height };
         group.Children.Add(new Line { X1 = x1, Y1 = y1, X2 = x2, Y2 = y2, Stroke = brush, StrokeThickness = 4 });
         var angle = Math.Atan2(y2 - y1, x2 - x1);
         const double headLength = 18;
@@ -141,15 +141,23 @@ internal sealed class ScreenAnnotationOverlayWindow : Window
         try
         {
             await Task.Delay(TimeSpan.FromSeconds(seconds), token);
-            await Dispatcher.InvokeAsync(() => _canvas.Children.Remove(element));
+            await Dispatcher.InvokeAsync(() =>
+            {
+                _canvas.Children.Remove(element);
+                if (_canvas.Children.Count == 0)
+                    Hide();
+            });
         }
         catch (OperationCanceledException) { }
         finally
         {
-            if (_expiryTokens.Remove(id, out var expiry))
-                expiry.Dispose();
-            if (_canvas.Children.Count == 0)
-                await Dispatcher.InvokeAsync(Hide);
+            await Dispatcher.InvokeAsync(() =>
+            {
+                if (_expiryTokens.Remove(id, out var expiry))
+                    expiry.Dispose();
+                if (_canvas.Children.Count == 0)
+                    Hide();
+            });
         }
     }
 
