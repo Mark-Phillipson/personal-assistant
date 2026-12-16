@@ -104,22 +104,75 @@ internal sealed class BobActivityService
 
     public static void TryLaunchWidget()
     {
-        var widgetPath = Environment.GetEnvironmentVariable("BOB_STATUS_WIDGET_PATH");
-        if (string.IsNullOrWhiteSpace(widgetPath) || !File.Exists(widgetPath))
+        var widgetPath = ResolveWidgetPath();
+        if (widgetPath is null)
+        {
+            Console.Error.WriteLine(
+                "[bob.widget] Activity widget was not found. Build Bob.StatusWidget or set BOB_STATUS_WIDGET_PATH to its executable.");
             return;
+        }
 
         try
         {
             Process.Start(new ProcessStartInfo
             {
                 FileName = widgetPath,
-                UseShellExecute = true
+                UseShellExecute = true,
+                WorkingDirectory = Path.GetDirectoryName(widgetPath)!
             });
+            Console.WriteLine($"[bob.widget] Activity widget launched: {widgetPath}");
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"[bob.widget] Could not launch activity widget: {ex.Message}");
+            Console.Error.WriteLine($"[bob.widget] Could not launch activity widget '{widgetPath}': {ex}");
         }
+    }
+
+    private static string? ResolveWidgetPath()
+    {
+        var configuredPath = Environment.GetEnvironmentVariable("BOB_STATUS_WIDGET_PATH");
+        if (!string.IsNullOrWhiteSpace(configuredPath))
+        {
+            var expandedPath = Environment.ExpandEnvironmentVariables(configuredPath.Trim().Trim('"'));
+            if (File.Exists(expandedPath))
+                return Path.GetFullPath(expandedPath);
+
+            Console.Error.WriteLine($"[bob.widget] BOB_STATUS_WIDGET_PATH does not exist: {expandedPath}");
+        }
+
+#if DEBUG
+        var configurations = new[] { "Debug", "Release" };
+#else
+        var configurations = new[] { "Release", "Debug" };
+#endif
+        var roots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        AddAncestorDirectories(roots, AppContext.BaseDirectory, 7);
+        AddAncestorDirectories(roots, Environment.CurrentDirectory, 7);
+
+        foreach (var root in roots)
+        {
+            foreach (var configuration in configurations)
+            {
+                var candidate = Path.Combine(
+                    root, "Bob.StatusWidget", "bin", configuration,
+                    "net11.0-windows", "Bob.StatusWidget.exe");
+                if (File.Exists(candidate))
+                    return candidate;
+            }
+
+            var adjacent = Path.Combine(root, "Bob.StatusWidget.exe");
+            if (File.Exists(adjacent))
+                return adjacent;
+        }
+
+        return null;
+    }
+
+    private static void AddAncestorDirectories(HashSet<string> directories, string path, int maxDepth)
+    {
+        var current = new DirectoryInfo(path);
+        for (var depth = 0; current is not null && depth < maxDepth; depth++, current = current.Parent)
+            directories.Add(current.FullName);
     }
 
     private sealed record ActivitySnapshot(
