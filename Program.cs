@@ -908,12 +908,14 @@ static async Task<CommandApiServer.AiFallbackResponse> HandleAndroidCompanionFal
     var session = await CreateConfiguredSessionAsync(copilotClient, assistantTools, defaultPersonality);
     using var errorSubscription = session.On<SessionErrorEvent>(error =>
     {
+        // Session errors can be transient, including upstream model timeouts.
+        // Keep technical details in the diagnostic log, not in the user-facing widget.
         var message = error.Data?.Message ?? "The Copilot session reported an unspecified error.";
         Console.Error.WriteLine($"[copilot.session.error] {message}");
         _ = bobActivityService.SetStatusAsync(
-            "Error",
-            "Model or session error",
-            detail: message,
+            "Working",
+            "Still working",
+            detail: "Bob is processing your request.",
             lastAction: lastStartedTool);
     });
 
@@ -1001,7 +1003,13 @@ static async Task<CommandApiServer.AiFallbackResponse> HandleAndroidCompanionFal
     }
     catch (Exception ex)
     {
-        await bobActivityService.SetStatusAsync("Error", "Command failed", detail: ex.Message, lastAction: _lastCompletedTool);
+        // Keep the detailed failure in logs; do not expose model timeout text in the widget.
+        Console.Error.WriteLine($"[copilot.command.error] {ex}");
+        await bobActivityService.SetStatusAsync(
+            "Ready",
+            "Waiting for a command",
+            detail: "Bob is ready for another command.",
+            lastAction: _lastCompletedTool);
         throw;
     }
     finally
