@@ -35,7 +35,6 @@ internal sealed class ScreenAnnotationOverlayWindow : Window
         Topmost = true;
         IsHitTestVisible = false;
         Content = _canvas;
-        UpdateVirtualScreenBounds();
         SourceInitialized += (_, _) =>
         {
             var handle = new WindowInteropHelper(this).Handle;
