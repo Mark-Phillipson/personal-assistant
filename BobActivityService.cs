@@ -73,7 +73,7 @@ internal sealed class BobActivityService
         SetStatusAsync("Ready", "Waiting for a command", detail: "Bob is ready.");
 
     public Task SetCompletedAsync(string detail) =>
-        SetStatusAsync("Completed", "Task completed", detail: detail, lastAction: _latest.Activity);
+        SetStatusAsync("Completed", "Task completed", detail: detail, lastAction: _latest.LastAction);
 
     private async Task WriteSnapshotAsync(ActivitySnapshot snapshot, CancellationToken cancellationToken)
     {
