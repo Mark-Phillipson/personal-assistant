@@ -114,6 +114,19 @@ internal sealed class BobActivityService
 
         try
         {
+            var processName = Path.GetFileNameWithoutExtension(widgetPath);
+            foreach (var existingProcess in Process.GetProcessesByName(processName))
+            {
+                using (existingProcess)
+                {
+                    if (!existingProcess.HasExited)
+                    {
+                        Console.WriteLine($"[bob.widget] Activity widget is already running (PID {existingProcess.Id}); reusing it.");
+                        return;
+                    }
+                }
+            }
+
             Process.Start(new ProcessStartInfo
             {
                 FileName = widgetPath,
