@@ -64,8 +64,8 @@ internal sealed class ScreenAnnotationOverlayWindow : Window
             case "rectangle":
                 element = new Rectangle
                 {
-                    Width = command.C,
-                    Height = command.D,
+                    Width = command.C / _scaleX,
+                    Height = command.D / _scaleY,
                     Stroke = color,
                     StrokeThickness = 4,
                     Fill = Brushes.Transparent
@@ -97,8 +97,9 @@ internal sealed class ScreenAnnotationOverlayWindow : Window
                         MaxWidth = 420
                     }
                 };
-                Canvas.SetLeft(element, command.A - SystemParameters.VirtualScreenLeft);
-                Canvas.SetTop(element, command.B - SystemParameters.VirtualScreenTop);
+                var labelPosition = ToCanvasPoint(command.A, command.B);
+                Canvas.SetLeft(element, labelPosition.X);
+                Canvas.SetTop(element, labelPosition.Y);
                 break;
 
             default:
@@ -127,7 +128,7 @@ internal sealed class ScreenAnnotationOverlayWindow : Window
         var group = new Canvas { IsHitTestVisible = false, Width = Width, Height = Height };
         group.Children.Add(new Line { X1 = x1, Y1 = y1, X2 = x2, Y2 = y2, Stroke = brush, StrokeThickness = 4 });
         var angle = Math.Atan2(y2 - y1, x2 - x1);
-        const double headLength = 18;
+        var headLength = 18 / ((_scaleX + _scaleY) / 2);
         const double headAngle = Math.PI / 6;
         group.Children.Add(new Line
         {
@@ -189,8 +190,8 @@ internal sealed class ScreenAnnotationOverlayWindow : Window
     private void UpdateVirtualScreenBounds()
     {
         var dpi = VisualTreeHelper.GetDpi(this);
-        _scaleX = Math.Max(1, dpi.DpiScaleX);
-        _scaleY = Math.Max(1, dpi.DpiScaleY);
+        _scaleX = Math.Max(0.1, dpi.DpiScaleX);
+        _scaleY = Math.Max(0.1, dpi.DpiScaleY);
         _virtualLeft = GetSystemMetrics(SmXVirtualScreen);
         _virtualTop = GetSystemMetrics(SmYVirtualScreen);
         var pixelWidth = Math.Max(1, GetSystemMetrics(SmCxVirtualScreen));
