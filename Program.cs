@@ -261,7 +261,10 @@ Console.WriteLine($"Fable Edge debug port reachable: {FableRequestMonitorService
 
 var computerToolsService = new ComputerToolsService();
 var desktopAutomationService = new DesktopAutomationService();
-var assistantTools = AssistantToolsFactory.Build(gmailService, calendarService, naturalCommandsService, clipboardService, tickerNotificationService, dadJokeService, webBrowserService, voiceAdminService, voiceAdminSearchService, windowsFocusAssistService, genericDatabaseService, talonUserDirectoryService, knownFolderExplorerService, podcastSubscriptionsService, clipboardHistoryService, gitHubTodosService, computerToolsService, desktopAutomationService);
+var bobActivityService = new BobActivityService();
+var windowsUiAutomationService = new WindowsUiAutomationService(bobActivityService);
+var screenAnnotationService = new ScreenAnnotationService();
+var assistantTools = AssistantToolsFactory.Build(gmailService, calendarService, naturalCommandsService, clipboardService, tickerNotificationService, dadJokeService, webBrowserService, voiceAdminService, voiceAdminSearchService, windowsFocusAssistService, genericDatabaseService, talonUserDirectoryService, knownFolderExplorerService, podcastSubscriptionsService, clipboardHistoryService, gitHubTodosService, computerToolsService, desktopAutomationService, windowsUiAutomationService, screenAnnotationService);
 
 if (args.Any(arg => string.Equals(arg, "--desktop-tools-smoke", StringComparison.OrdinalIgnoreCase)))
 {
@@ -337,6 +340,10 @@ if (fableRequestMonitorService.IsConfigured && FableRequestMonitorService.Should
 // The default is intentionally disabled to prevent a stray Edge debug session from opening on app startup.
 // If you want this behavior, set FABLE_AUTO_LAUNCH_EDGE=true explicitly.
 
+_ = bobActivityService.RunServerAsync(appCancellation.Token);
+BobActivityService.TryLaunchWidget();
+await bobActivityService.SetReadyAsync();
+
 using var apiServerCancellation = new CancellationTokenSource();
 var apiServerTask = CommandApiServer.StartAsync(
     apiServerCancellation.Token,
@@ -347,7 +354,8 @@ var apiServerTask = CommandApiServer.StartAsync(
         copilotClient,
         assistantTools,
         defaultPersonality,
-        telegramChatIdStore));
+        telegramChatIdStore,
+        bobActivityService));
 
 try
 {
@@ -866,8 +874,16 @@ static async Task<CommandApiServer.AiFallbackResponse> HandleAndroidCompanionFal
     CopilotClient copilotClient,
     ICollection<AIFunctionDeclaration> assistantTools,
     PersonalityProfile defaultPersonality,
-    TelegramChatIdStore telegramChatIdStore)
+    TelegramChatIdStore telegramChatIdStore,
+    BobActivityService bobActivityService)
 {
+    var startedAt = DateTimeOffset.UtcNow;
+    await bobActivityService.SetStatusAsync(
+        "Working",
+        "Understanding voice command",
+        detail: command.Length > 180 ? command[..180] + "…" : command,
+        startedAt: startedAt);
+
     var telegramToken = EnvironmentSettings.ReadOptionalString("TELEGRAM_BOT_TOKEN");
     var storedChatId = telegramToken is not null ? await telegramChatIdStore.LoadAsync() : null;
     using var telegram = storedChatId.HasValue && telegramToken is not null
@@ -887,16 +903,38 @@ static async Task<CommandApiServer.AiFallbackResponse> HandleAndroidCompanionFal
     var deviceActions = new List<CommandApiServer.CommandAction>();
     var trackedToolCalls = new HashSet<string>(StringComparer.Ordinal);
     var syncRoot = new object();
+    string? _lastCompletedTool = null;
+    string? lastStartedTool = null;
 
     var session = await CreateConfiguredSessionAsync(copilotClient, assistantTools, defaultPersonality);
+    using var errorSubscription = session.On<SessionErrorEvent>(error =>
+    {
+        // Session errors can be transient, including upstream model timeouts.
+        // Keep technical details in the diagnostic log, not in the user-facing widget.
+        var message = error.Data?.Message ?? "The Copilot session reported an unspecified error.";
+        Console.Error.WriteLine($"[copilot.session.error] {message}");
+        _ = bobActivityService.SetStatusAsync(
+            "Working",
+            "Still working",
+            detail: "Bob is processing your request.",
+            lastAction: lastStartedTool);
+    });
+
     using var startSubscription = session.On<ToolExecutionStartEvent>(start =>
     {
-        if (!string.Equals(start.Data?.ToolName, "execute_device_action", StringComparison.Ordinal))
-        {
+        var toolName = start.Data?.ToolName;
+        if (string.IsNullOrWhiteSpace(toolName))
             return;
-        }
 
-        if (!string.IsNullOrWhiteSpace(start.Data?.ToolCallId))
+        lastStartedTool = toolName;
+        _ = bobActivityService.SetStatusAsync(
+            "Working",
+            $"Using {toolName}",
+            detail: "Bob is carrying out an action.",
+            lastAction: _lastCompletedTool);
+        
+        if (string.Equals(toolName, "execute_device_action", StringComparison.Ordinal)
+            && !string.IsNullOrWhiteSpace(start.Data?.ToolCallId))
         {
             lock (syncRoot)
             {
@@ -907,17 +945,21 @@ static async Task<CommandApiServer.AiFallbackResponse> HandleAndroidCompanionFal
 
     using var completeSubscription = session.On<ToolExecutionCompleteEvent>(complete =>
     {
+        var toolName = lastStartedTool ?? "Tool action";
+        _lastCompletedTool = toolName;
+        _ = bobActivityService.SetStatusAsync(
+            "Working",
+            "Processing results",
+            detail: complete.Data?.Success == true ? $"{toolName} completed." : $"{toolName} did not complete successfully.",
+            lastAction: toolName);
+
         if (complete.Data is null || !complete.Data.Success || string.IsNullOrWhiteSpace(complete.Data.ToolCallId))
-        {
             return;
-        }
 
         lock (syncRoot)
         {
             if (!trackedToolCalls.Contains(complete.Data.ToolCallId))
-            {
                 return;
-            }
         }
 
         if (TryExtractDeviceActions(complete.Data.Result, out var extractedActions))
@@ -952,7 +994,24 @@ static async Task<CommandApiServer.AiFallbackResponse> HandleAndroidCompanionFal
         }
 
         Console.WriteLine($"[command-api] AI response sent to Telegram: {content[..Math.Min(80, content.Length)]}... | Copilot actions: {actionsSnapshot.Count}");
+        await bobActivityService.SetCompletedAsync(content.Length > 180 ? content[..180] + "…" : content);
         return new CommandApiServer.AiFallbackResponse(content, actionsSnapshot, true);
+    }
+    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+    {
+        await bobActivityService.SetStatusAsync("Waiting", "Command cancelled", detail: "The voice command was cancelled.", lastAction: _lastCompletedTool);
+        throw;
+    }
+    catch (Exception ex)
+    {
+        // Keep the detailed failure in logs; do not expose model timeout text in the widget.
+        Console.Error.WriteLine($"[copilot.command.error] {ex}");
+        await bobActivityService.SetStatusAsync(
+            "Ready",
+            "Waiting for a command",
+            detail: "Bob is ready for another command.",
+            lastAction: _lastCompletedTool);
+        throw;
     }
     finally
     {

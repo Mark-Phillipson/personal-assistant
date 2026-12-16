@@ -1,0 +1,46 @@
+<Window x:Class="Bob.StatusWidget.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Bob Activity"
+        Width="360" Height="230"
+        MinWidth="320" MinHeight="210"
+        WindowStyle="SingleBorderWindow"
+        ResizeMode="CanResizeWithGrip"
+        Topmost="True"
+        ShowActivated="False"
+        Background="#FFF7F7F7">
+    <Border x:Name="WidgetBorder" BorderBrush="#FFB8B8B8" BorderThickness="1" Padding="14">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                <Button x:Name="CompactToggleButton" Content="Minimise" Click="CompactToggleButton_Click"
+                        DockPanel.Dock="Right" Padding="8,3" Margin="8,0,0,0"
+                        FontSize="11" Focusable="False"/>
+                <TextBlock Text="●  BOB" FontSize="17" FontWeight="Bold" VerticalAlignment="Center"/>
+                <TextBlock x:Name="StateText" Text="READY" FontSize="11" FontWeight="Bold"
+                           Foreground="#FF26734D" HorizontalAlignment="Right"
+                           VerticalAlignment="Center" DockPanel.Dock="Right"/>
+            </DockPanel>
+            <TextBlock x:Name="ActivityText" Grid.Row="1" Text="Waiting for a command"
+                       FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <StackPanel x:Name="DetailsPanel" Grid.Row="2">
+                <TextBlock x:Name="TargetText" Text="" FontSize="12" Foreground="#FF555555"
+                           TextWrapping="Wrap" Margin="0,0,0,5"/>
+                <TextBlock x:Name="DetailText" Text="Bob is ready." FontSize="12"
+                           TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <TextBlock x:Name="LastActionText" Text="" FontSize="11" Foreground="#FF666666"
+                           TextWrapping="Wrap"/>
+            </StackPanel>
+            <DockPanel x:Name="ElapsedPanel" Grid.Row="3" Margin="0,10,0,0">
+                <TextBlock Text="Elapsed" FontSize="11" Foreground="#FF666666"/>
+                <TextBlock x:Name="ElapsedText" Text="00:00" FontSize="11"
+                           FontWeight="SemiBold" HorizontalAlignment="Right" DockPanel.Dock="Right"/>
+            </DockPanel>
+        </Grid>
+    </Border>
+</Window>

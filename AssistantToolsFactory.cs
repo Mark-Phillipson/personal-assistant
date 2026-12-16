@@ -26,10 +26,93 @@ internal static class AssistantToolsFactory
         ClipboardHistoryService clipboardHistoryService,
         GitHubTodosService gitHubTodosService,
         ComputerToolsService computerToolsService,
-        DesktopAutomationService desktopAutomationService)
+        DesktopAutomationService desktopAutomationService,
+        WindowsUiAutomationService windowsUiAutomationService,
+        ScreenAnnotationService screenAnnotationService)
     {
         var tools = new List<AIFunction>
         {
+            AIFunctionFactory.Create(
+                () => screenAnnotationService.GetStatusAsync(),
+                "screen_annotation_status",
+                "Check the availability of Bob's click-through desktop annotation overlay."),
+            AIFunctionFactory.Create(
+                async (
+                    [Description("Top-left screen X coordinate in physical pixels. Prefer bounds from the inspected Windows UI Automation element.")] int x,
+                    [Description("Top-left screen Y coordinate in physical pixels. Prefer bounds from the inspected Windows UI Automation element.")] int y,
+                    [Description("Width of the highlighted region in pixels.")] int width,
+                    [Description("Height of the highlighted region in pixels.")] int height,
+                    [Description("Colour: Red, Orange, Yellow, Green, Blue, Cyan, Magenta, or White.")] string color = "Red",
+                    [Description("Seconds to display; 0 keeps the annotation until cleared.")] int durationSeconds = 0) =>
+                    await screenAnnotationService.HighlightRegionAsync(x, y, width, height, color, durationSeconds),
+                "highlight_screen_region",
+                "Draw a visible rectangle around a screen region without moving the mouse or taking focus. For application controls, inspect/search the target with Windows UI Automation first and use the control's reported screen bounds; do not guess coordinates."),
+            AIFunctionFactory.Create(
+                async (
+                    [Description("Arrow start screen X coordinate in physical pixels.")] int startX,
+                    [Description("Arrow start screen Y coordinate in physical pixels.")] int startY,
+                    [Description("Arrow tip screen X coordinate in physical pixels.")] int endX,
+                    [Description("Arrow tip screen Y coordinate in physical pixels.")] int endY,
+                    [Description("Colour: Red, Orange, Yellow, Green, Blue, Cyan, Magenta, or White.")] string color = "Red",
+                    [Description("Seconds to display; 0 keeps the annotation until cleared.")] int durationSeconds = 0) =>
+                    await screenAnnotationService.DrawArrowAsync(startX, startY, endX, endY, color, durationSeconds),
+                "draw_screen_arrow",
+                "Draw a click-through arrow between two physical screen coordinates. Use known UI Automation bounds or coordinates supplied by the user; do not guess."),
+            AIFunctionFactory.Create(
+                async (
+                    [Description("Label top-left screen X coordinate in physical pixels.")] int x,
+                    [Description("Label top-left screen Y coordinate in physical pixels.")] int y,
+                    [Description("Short label text, maximum 160 characters.")] string text,
+                    [Description("Colour: Red, Orange, Yellow, Green, Blue, Cyan, Magenta, or White.")] string color = "Yellow",
+                    [Description("Seconds to display; 0 keeps the annotation until cleared.")] int durationSeconds = 0) =>
+                    await screenAnnotationService.AddLabelAsync(x, y, text, color, durationSeconds),
+                "add_screen_label",
+                "Place a short text label at a physical screen coordinate without intercepting clicks. Use known UI Automation bounds or coordinates supplied by the user; do not guess."),
+            AIFunctionFactory.Create(
+                async () => await screenAnnotationService.ClearAsync(),
+                "clear_screen_annotations",
+                "Remove all current screen annotations."),
+            AIFunctionFactory.Create(
+                () => windowsUiAutomationService.GetSetupStatusText(),
+                "windows_ui_automation_status",
+                "Check whether the Windows App CLI is installed and available for generic Windows UI Automation."),
+            AIFunctionFactory.Create(
+                async (
+                    [Description("Application process name or visible window title, for example notepad, msedge, devenv, or Calculator")] string application,
+                    [Description("Maximum UI tree depth to inspect (1-8, default 4)")] int depth = 4) =>
+                    await windowsUiAutomationService.InspectApplicationAsync(application, depth),
+                "inspect_windows_application",
+                "Read-only: inspect the accessible UI tree of any running Windows application. Use this before choosing controls to interact with."),
+            AIFunctionFactory.Create(
+                async (
+                    [Description("Application process name or visible window title")] string application,
+                    [Description("Text, AutomationId, or selector returned by inspect_windows_application")] string selector,
+                    [Description("Optional UI control type such as Button, Edit, Text, ComboBox, or MenuItem")] string? controlType = null) =>
+                    await windowsUiAutomationService.SearchElementsAsync(application, selector, controlType),
+                "search_windows_ui",
+                "Read-only: find matching accessible controls in a Windows application. Prefer selectors returned by inspect_windows_application."),
+            AIFunctionFactory.Create(
+                async (
+                    [Description("Application process name or visible window title")] string application,
+                    [Description("Exact selector returned by inspect_windows_application or search_windows_ui")] string selector) =>
+                    await windowsUiAutomationService.GetElementValueAsync(application, selector),
+                "get_windows_ui_value",
+                "Read the current value of a UI element without changing the application."),
+            AIFunctionFactory.Create(
+                async (
+                    [Description("Application process name or visible window title")] string application,
+                    [Description("Exact selector returned by inspect_windows_application or search_windows_ui")] string selector,
+                    [Description("New value to enter into the selected control")] string value) =>
+                    await windowsUiAutomationService.SetElementValueAsync(application, selector, value),
+                "set_windows_ui_value",
+                "Set the value of an accessible control. Only do this when the user has asked for the change; verify the result with get_windows_ui_value."),
+            AIFunctionFactory.Create(
+                async (
+                    [Description("Application process name or visible window title")] string application,
+                    [Description("Exact selector returned by inspect_windows_application or search_windows_ui")] string selector) =>
+                    await windowsUiAutomationService.InvokeElementAsync(application, selector),
+                "invoke_windows_ui_element",
+                "Invoke an accessible control such as a button or menu item. Use only after inspecting the target. Ask the user before actions that submit, send, delete, purchase, or otherwise have significant consequences."),
             AIFunctionFactory.Create(
                 ([Description("Optional email address that should own Gmail access")] string? expectedAccount = null) =>
                     gmailService.GetSetupStatus(expectedAccount),
