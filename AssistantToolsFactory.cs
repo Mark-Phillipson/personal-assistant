@@ -27,10 +27,51 @@ internal static class AssistantToolsFactory
         GitHubTodosService gitHubTodosService,
         ComputerToolsService computerToolsService,
         DesktopAutomationService desktopAutomationService,
-        WindowsUiAutomationService windowsUiAutomationService)
+        WindowsUiAutomationService windowsUiAutomationService,
+        ScreenAnnotationService screenAnnotationService)
     {
         var tools = new List<AIFunction>
         {
+            AIFunctionFactory.Create(
+                () => screenAnnotationService.GetStatusAsync(),
+                "screen_annotation_status",
+                "Check the availability of Bob's click-through desktop annotation overlay."),
+            AIFunctionFactory.Create(
+                async (
+                    [Description("Top-left screen X coordinate in physical pixels. Prefer bounds from the inspected Windows UI Automation element.")] int x,
+                    [Description("Top-left screen Y coordinate in physical pixels. Prefer bounds from the inspected Windows UI Automation element.")] int y,
+                    [Description("Width of the highlighted region in pixels.")] int width,
+                    [Description("Height of the highlighted region in pixels.")] int height,
+                    [Description("Colour: Red, Orange, Yellow, Green, Blue, Cyan, Magenta, or White.")] string color = "Red",
+                    [Description("Seconds to display; 0 keeps the annotation until cleared.")] int durationSeconds = 0) =>
+                    await screenAnnotationService.HighlightRegionAsync(x, y, width, height, color, durationSeconds),
+                "highlight_screen_region",
+                "Draw a visible rectangle around a screen region without moving the mouse or taking focus. For application controls, inspect/search the target with Windows UI Automation first and use the control's reported screen bounds; do not guess coordinates."),
+            AIFunctionFactory.Create(
+                async (
+                    [Description("Arrow start screen X coordinate in physical pixels.")] int startX,
+                    [Description("Arrow start screen Y coordinate in physical pixels.")] int startY,
+                    [Description("Arrow tip screen X coordinate in physical pixels.")] int endX,
+                    [Description("Arrow tip screen Y coordinate in physical pixels.")] int endY,
+                    [Description("Colour: Red, Orange, Yellow, Green, Blue, Cyan, Magenta, or White.")] string color = "Red",
+                    [Description("Seconds to display; 0 keeps the annotation until cleared.")] int durationSeconds = 0) =>
+                    await screenAnnotationService.DrawArrowAsync(startX, startY, endX, endY, color, durationSeconds),
+                "draw_screen_arrow",
+                "Draw a click-through arrow between two physical screen coordinates. Use known UI Automation bounds or coordinates supplied by the user; do not guess."),
+            AIFunctionFactory.Create(
+                async (
+                    [Description("Label top-left screen X coordinate in physical pixels.")] int x,
+                    [Description("Label top-left screen Y coordinate in physical pixels.")] int y,
+                    [Description("Short label text, maximum 160 characters.")] string text,
+                    [Description("Colour: Red, Orange, Yellow, Green, Blue, Cyan, Magenta, or White.")] string color = "Yellow",
+                    [Description("Seconds to display; 0 keeps the annotation until cleared.")] int durationSeconds = 0) =>
+                    await screenAnnotationService.AddLabelAsync(x, y, text, color, durationSeconds),
+                "add_screen_label",
+                "Place a short text label at a physical screen coordinate without intercepting clicks. Use known UI Automation bounds or coordinates supplied by the user; do not guess."),
+            AIFunctionFactory.Create(
+                async () => await screenAnnotationService.ClearAsync(),
+                "clear_screen_annotations",
+                "Remove all current screen annotations."),
             AIFunctionFactory.Create(
                 () => windowsUiAutomationService.GetSetupStatusText(),
                 "windows_ui_automation_status",
