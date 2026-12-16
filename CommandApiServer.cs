@@ -125,8 +125,9 @@ internal static class CommandApiServer
                     {
                         success = false;
                         response.StatusCode = (int)HttpStatusCode.BadGateway;
-                        textResponse = $"AI error: {aiEx.Message}";
-                        Console.Error.WriteLine($"[command-api] AI fallback error: {aiEx.Message}");
+                        // Keep the user-facing response calm and generic; retain the full exception in logs.
+                        textResponse = "I couldn't complete that request just now. Please try again.";
+                        Console.Error.WriteLine($"[command-api] AI fallback error: {aiEx}");
                     }
                 }
                 else
