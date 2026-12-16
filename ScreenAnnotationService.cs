@@ -21,9 +21,7 @@ internal sealed class ScreenAnnotationService
         SendAsync(new AnnotationCommand("clear", 0, 0, 0, 0, "Red", null, 0));
 
     public Task<string> GetStatusAsync() =>
-        Task.FromResult(OperatingSystem.IsWindows()
-            ? "Screen annotations are provided by the Bob Status Widget. Make sure Bob and the Bob Activity widget are running."
-            : "Screen annotations are only available on Windows.");
+        SendAsync(new AnnotationCommand("status", 0, 0, 0, 0, "Red", null, 0));
 
     private static async Task<string> SendAsync(AnnotationCommand command)
     {
@@ -72,7 +70,7 @@ internal sealed class ScreenAnnotationService
             error = "A label must contain between 1 and 160 characters.";
         else if (command.Type == "arrow" && (Math.Abs((long)command.C - command.A) > 20000 || Math.Abs((long)command.D - command.B) > 20000))
             error = "Arrow coordinates are outside the supported screen range.";
-        else if (command.Type is not ("rectangle" or "arrow" or "label" or "clear"))
+        else if (command.Type is not ("rectangle" or "arrow" or "label" or "clear" or "status"))
             error = "Unknown annotation type.";
         return error.Length == 0;
     }
