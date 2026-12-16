@@ -269,3 +269,21 @@ If you want, I can sketch out the **actual C# architecture for adding a `Compute
 [2]: https://github.com/github/copilot-sdk/blob/main/docs/features/custom-agents.md?utm_source=chatgpt.com "copilot-sdk/docs/features/custom-agents.md at main · github/copilot-sdk · GitHub"
 [3]: https://github.com/github/copilot-sdk/blob/main/README.md?utm_source=chatgpt.com "copilot-sdk/README.md at main · github/copilot-sdk · GitHub"
 [4]: https://docs.github.com/en/copilot/how-tos/copilot-sdk/features/custom-agents?utm_source=chatgpt.com "Custom agents and sub-agent orchestration - GitHub Docs"
+
+## General Windows application automation
+
+Bob's general Windows UI automation layer uses Microsoft's free Windows App CLI (`winapp`) rather than hard-coding support for individual applications. It provides tools to inspect an application's accessible UI tree, search for controls, read or set control values, and invoke controls. Targets can be process names or visible window titles such as `notepad`, `msedge`, `devenv`, or `Calculator`.
+
+Install the CLI with:
+
+```powershell
+winget install Microsoft.winappcli --source winget
+```
+
+Ensure `winapp.exe` is on PATH, or set `WINAPP_CLI_PATH` to its full path. The CLI is currently a Public Preview product. Inspect/search/read operations are read-only; setting values and invoking controls require an explicit user request. Bob should ask before submitting, sending, deleting, purchasing, or other consequential actions. Commands have a 20-second timeout and output is capped.
+
+## Bob activity widget
+
+The separate `Bob.StatusWidget` WPF application displays Bob's current state, activity, target application, detail, last action, and elapsed time. The main Bob process publishes status snapshots over a local Windows named pipe; no network port is opened. The widget is always on top and does not activate or take keyboard focus.
+
+Build it with `dotnet build .\\Bob.StatusWidget\\Bob.StatusWidget.csproj`. Set `BOB_STATUS_WIDGET_PATH` to the full path of the built `Bob.StatusWidget.exe` before launching Bob to have it start automatically. The widget reconnects after Bob restarts. Voice commands and Copilot tool start/completion events update the display, while Windows UI automation publishes the target application and operation.
