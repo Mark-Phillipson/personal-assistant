@@ -339,7 +339,7 @@ if (fableRequestMonitorService.IsConfigured && FableRequestMonitorService.Should
 // The default is intentionally disabled to prevent a stray Edge debug session from opening on app startup.
 // If you want this behavior, set FABLE_AUTO_LAUNCH_EDGE=true explicitly.
 
-var activityServerTask = bobActivityService.RunServerAsync(appCancellation.Token);
+_ = bobActivityService.RunServerAsync(appCancellation.Token);
 BobActivityService.TryLaunchWidget();
 await bobActivityService.SetReadyAsync();
 
