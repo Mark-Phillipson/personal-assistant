@@ -263,7 +263,8 @@ var computerToolsService = new ComputerToolsService();
 var desktopAutomationService = new DesktopAutomationService();
 var bobActivityService = new BobActivityService();
 var windowsUiAutomationService = new WindowsUiAutomationService(bobActivityService);
-var assistantTools = AssistantToolsFactory.Build(gmailService, calendarService, naturalCommandsService, clipboardService, tickerNotificationService, dadJokeService, webBrowserService, voiceAdminService, voiceAdminSearchService, windowsFocusAssistService, genericDatabaseService, talonUserDirectoryService, knownFolderExplorerService, podcastSubscriptionsService, clipboardHistoryService, gitHubTodosService, computerToolsService, desktopAutomationService, windowsUiAutomationService);
+var screenAnnotationService = new ScreenAnnotationService();
+var assistantTools = AssistantToolsFactory.Build(gmailService, calendarService, naturalCommandsService, clipboardService, tickerNotificationService, dadJokeService, webBrowserService, voiceAdminService, voiceAdminSearchService, windowsFocusAssistService, genericDatabaseService, talonUserDirectoryService, knownFolderExplorerService, podcastSubscriptionsService, clipboardHistoryService, gitHubTodosService, computerToolsService, desktopAutomationService, windowsUiAutomationService, screenAnnotationService);
 
 if (args.Any(arg => string.Equals(arg, "--desktop-tools-smoke", StringComparison.OrdinalIgnoreCase)))
 {
