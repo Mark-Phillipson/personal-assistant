@@ -32,9 +32,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Remove="Bob.StatusWidget\\**\\*.cs" />
-    <Page Remove="Bob.StatusWidget\\**\\*.xaml" />
-    <None Remove="Bob.StatusWidget\\**\\*" />
+    <Compile Remove="Bob.StatusWidget/**/*.cs" />
+    <Page Remove="Bob.StatusWidget/**/*.xaml" />
+    <None Remove="Bob.StatusWidget/**/*" />
   </ItemGroup>
 
   <ItemGroup>
