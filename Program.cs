@@ -906,6 +906,17 @@ static async Task<CommandApiServer.AiFallbackResponse> HandleAndroidCompanionFal
     string? lastStartedTool = null;
 
     var session = await CreateConfiguredSessionAsync(copilotClient, assistantTools, defaultPersonality);
+    using var errorSubscription = session.On<SessionErrorEvent>(error =>
+    {
+        var message = error.Data?.Message ?? "The Copilot session reported an unspecified error.";
+        Console.Error.WriteLine($"[copilot.session.error] {message}");
+        _ = bobActivityService.SetStatusAsync(
+            "Error",
+            "Model or session error",
+            detail: message,
+            lastAction: lastStartedTool);
+    });
+
     using var startSubscription = session.On<ToolExecutionStartEvent>(start =>
     {
         var toolName = start.Data?.ToolName;
