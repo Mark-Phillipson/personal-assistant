@@ -45,7 +45,7 @@ internal sealed class ScreenAnnotationService
         }
         catch (OperationCanceledException)
         {
-            return "The annotation overlay is not responding. Check that the Bob Activity widget is running.";
+            return "Timed out connecting to the annotation overlay. Check that the Bob Activity widget is open; diagnostic log: %LOCALAPPDATA%\\Bob\\Logs\\screen-annotation-widget.log.";
         }
         catch (IOException ex)
         {
