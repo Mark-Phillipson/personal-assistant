@@ -16,6 +16,7 @@ public partial class MainWindow : Window
     private const int WsExToolWindow = 0x00000080;
     private readonly DispatcherTimer _elapsedTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private DateTimeOffset _startedAt = DateTimeOffset.UtcNow;
+    private DateTimeOffset? _completedAt;
 
     public MainWindow()
     {
@@ -90,12 +91,16 @@ public partial class MainWindow : Window
             ? string.Empty
             : $"Last action: {snapshot.LastAction}";
         _startedAt = snapshot.StartedAt;
+        _completedAt = snapshot.State.Equals("Completed", StringComparison.OrdinalIgnoreCase)
+            || snapshot.State.Equals("Error", StringComparison.OrdinalIgnoreCase)
+            ? snapshot.UpdatedAt
+            : null;
         UpdateElapsed();
     }
 
     private void UpdateElapsed()
     {
-        var elapsed = DateTimeOffset.UtcNow - _startedAt;
+        var elapsed = (_completedAt ?? DateTimeOffset.UtcNow) - _startedAt;
         ElapsedText.Text = elapsed.TotalHours >= 1
             ? elapsed.ToString(@"h\:mm\:ss")
             : elapsed.ToString(@"mm\:ss");
