@@ -287,3 +287,27 @@ Ensure `winapp.exe` is on PATH, or set `WINAPP_CLI_PATH` to its full path. The C
 The separate `Bob.StatusWidget` WPF application displays Bob's current state, activity, target application, detail, last action, and elapsed time. The main Bob process publishes status snapshots over a local Windows named pipe; no network port is opened. The widget is always on top and does not activate or take keyboard focus.
 
 Build it with `dotnet build .\\Bob.StatusWidget\\Bob.StatusWidget.csproj`. Set `BOB_STATUS_WIDGET_PATH` to the full path of the built `Bob.StatusWidget.exe` before launching Bob to have it start automatically. The widget reconnects after Bob restarts. Voice commands and Copilot tool start/completion events update the display, while Windows UI automation publishes the target application and operation.
+
+## Desktop screen annotations
+
+Bob can draw visual annotations over the Windows desktop through the Bob.StatusWidget process. The transparent WPF overlay spans the virtual desktop and is click-through, non-activating, and independent of the target application. It does not move the pointer, intercept clicks, or change application content.
+
+Available tools:
+
+- `highlight_screen_region` — draw a rectangle around a region using screen coordinates and dimensions.
+- `draw_screen_arrow` — draw an arrow between two screen coordinates.
+- `add_screen_label` — place a short text label at a screen coordinate.
+- `clear_screen_annotations` — remove all annotations.
+- `screen_annotation_status` — explain the overlay's availability.
+
+Supported colours are Red, Orange, Yellow, Green, Blue, Cyan, Magenta, and White. Annotations remain visible until cleared by default; pass a duration from 1 to 600 seconds to make one expire automatically. The overlay communicates with Bob through a local named pipe, not a network endpoint.
+
+For a named application control, Bob should inspect the application with Windows UI Automation first and use the control's reported screen bounds only when those bounds are available and unambiguous. Bob must not guess coordinates. If the application does not expose usable bounds and the user has not supplied coordinates, Bob should explain the limitation rather than draw in the wrong place.
+
+Build both projects with:
+
+```powershell
+dotnet build
+```
+
+The annotation server starts automatically with the Bob Activity widget. No additional installation or environment variable is required.
