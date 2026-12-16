@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _elapsedTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private DateTimeOffset _startedAt = DateTimeOffset.UtcNow;
     private DateTimeOffset? _completedAt;
+    private bool _isCompact;
 
     public MainWindow()
     {
@@ -32,6 +33,21 @@ public partial class MainWindow : Window
         var handle = new WindowInteropHelper(this).Handle;
         var style = GetWindowLongPtr(handle, GwlExStyle).ToInt64();
         SetWindowLongPtr(handle, GwlExStyle, new IntPtr(style | WsExNoActivate | WsExToolWindow));
+    }
+
+    private void CompactToggleButton_Click(object sender, RoutedEventArgs e)
+    {
+        _isCompact = !_isCompact;
+        var visibility = _isCompact ? Visibility.Collapsed : Visibility.Visible;
+
+        ActivityText.Visibility = visibility;
+        DetailsPanel.Visibility = visibility;
+        ElapsedPanel.Visibility = visibility;
+
+        WidgetBorder.Padding = _isCompact ? new Thickness(8) : new Thickness(14);
+        Height = _isCompact ? 78 : 230;
+        MinHeight = _isCompact ? 70 : 210;
+        CompactToggleButton.Content = _isCompact ? "Restore" : "Minimise";
     }
 
     private async Task ListenForBobAsync()
@@ -100,8 +116,8 @@ public partial class MainWindow : Window
     {
         var elapsed = (_completedAt ?? DateTimeOffset.UtcNow) - _startedAt;
         ElapsedText.Text = elapsed.TotalHours >= 1
-            ? elapsed.ToString(@"h\:mm\:ss")
-            : elapsed.ToString(@"mm\:ss");
+            ? elapsed.ToString(@"h\\:mm\\:ss")
+            : elapsed.ToString(@"mm\\:ss");
     }
 
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
