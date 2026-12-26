@@ -11,6 +11,11 @@ namespace Bob.StatusWidget;
 public partial class MainWindow : Window
 {
     private readonly DispatcherTimer _elapsedTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer _saveBoundsTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
+    private readonly string _settingsPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Bob",
+        "StatusWidget.json");
     private DateTimeOffset _startedAt = DateTimeOffset.UtcNow;
     private DateTimeOffset? _completedAt;
     private readonly ScreenAnnotationOverlayWindow _annotationOverlay = new();
@@ -20,14 +25,86 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        RestoreWindowBounds();
+
         _elapsedTimer.Tick += (_, _) => UpdateElapsed();
         _elapsedTimer.Start();
+
+        _saveBoundsTimer.Tick += (_, _) =>
+        {
+            _saveBoundsTimer.Stop();
+            SaveWindowBounds();
+        };
+
+        LocationChanged += WindowBoundsChanged;
+        SizeChanged += WindowBoundsChanged;
+        Closing += (_, _) =>
+        {
+            _saveBoundsTimer.Stop();
+            SaveWindowBounds();
+        };
+
         Loaded += async (_, _) =>
         {
             _ = _annotationPipeServer.RunAsync(_annotationOverlay, _annotationCancellation.Token);
             await ListenForBobAsync();
         };
         Closed += (_, _) => _annotationCancellation.Cancel();
+    }
+
+    private void RestoreWindowBounds()
+    {
+        try
+        {
+            if (!File.Exists(_settingsPath))
+                return;
+
+            var saved = JsonSerializer.Deserialize<WindowBounds>(File.ReadAllText(_settingsPath));
+            if (saved is null)
+                return;
+
+            var virtualLeft = SystemParameters.VirtualScreenLeft;
+            var virtualTop = SystemParameters.VirtualScreenTop;
+            var virtualWidth = SystemParameters.VirtualScreenWidth;
+            var virtualHeight = SystemParameters.VirtualScreenHeight;
+
+            Width = Math.Clamp(saved.Width, MinWidth, Math.Max(MinWidth, virtualWidth));
+            Height = Math.Clamp(saved.Height, MinHeight, Math.Max(MinHeight, virtualHeight));
+            Left = Math.Clamp(saved.Left, virtualLeft, virtualLeft + virtualWidth - Width);
+            Top = Math.Clamp(saved.Top, virtualTop, virtualTop + virtualHeight - Height);
+        }
+        catch
+        {
+            // Ignore missing, malformed, or inaccessible settings and use the default position.
+        }
+    }
+
+    private void WindowBoundsChanged(object? sender, EventArgs e)
+    {
+        if (WindowState != WindowState.Normal)
+            return;
+
+        _saveBoundsTimer.Stop();
+        _saveBoundsTimer.Start();
+    }
+
+    private void SaveWindowBounds()
+    {
+        if (WindowState != WindowState.Normal)
+            return;
+
+        try
+        {
+            var directory = Path.GetDirectoryName(_settingsPath)!;
+            Directory.CreateDirectory(directory);
+
+            var bounds = new WindowBounds(Left, Top, Width, Height);
+            File.WriteAllText(_settingsPath, JsonSerializer.Serialize(bounds));
+        }
+        catch
+        {
+            // Persisting window placement must not interrupt the widget.
+        }
     }
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -127,6 +204,8 @@ public partial class MainWindow : Window
             ? elapsed.ToString(@"h\:mm\:ss")
             : elapsed.ToString(@"mm\:ss");
     }
+
+    private sealed record WindowBounds(double Left, double Top, double Width, double Height);
 
     private sealed record ActivitySnapshot(
         string State,
