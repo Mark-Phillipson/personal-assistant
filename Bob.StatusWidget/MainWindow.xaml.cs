@@ -1,23 +1,18 @@
 using System.IO;
 using System.IO.Pipes;
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Windows;
-using System.Windows.Interop;
 using System.Windows.Threading;
+using System.Windows.Input;
 
 namespace Bob.StatusWidget;
 
 public partial class MainWindow : Window
 {
-    private const int GwlExStyle = -20;
-    private const int WsExNoActivate = 0x08000000;
-    private const int WsExToolWindow = 0x00000080;
     private readonly DispatcherTimer _elapsedTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private DateTimeOffset _startedAt = DateTimeOffset.UtcNow;
     private DateTimeOffset? _completedAt;
-    private bool _isCompact;
     private readonly ScreenAnnotationOverlayWindow _annotationOverlay = new();
     private readonly ScreenAnnotationPipeServer _annotationPipeServer = new();
     private readonly CancellationTokenSource _annotationCancellation = new();
@@ -35,27 +30,32 @@ public partial class MainWindow : Window
         Closed += (_, _) => _annotationCancellation.Cancel();
     }
 
-    protected override void OnSourceInitialized(EventArgs e)
+    private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        base.OnSourceInitialized(e);
-        var handle = new WindowInteropHelper(this).Handle;
-        var style = GetWindowLongPtr(handle, GwlExStyle).ToInt64();
-        SetWindowLongPtr(handle, GwlExStyle, new IntPtr(style | WsExNoActivate | WsExToolWindow));
+        if ((Keyboard.Modifiers & ModifierKeys.Alt) == 0)
+            return;
+
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (key == Key.M)
+        {
+            e.Handled = true;
+            MinimiseButton_Click(this, new RoutedEventArgs());
+        }
+        else if (key == Key.C)
+        {
+            e.Handled = true;
+            CloseButton_Click(this, new RoutedEventArgs());
+        }
     }
 
-    private void CompactToggleButton_Click(object sender, RoutedEventArgs e)
+    private void MinimiseButton_Click(object sender, RoutedEventArgs e)
     {
-        _isCompact = !_isCompact;
-        var visibility = _isCompact ? Visibility.Collapsed : Visibility.Visible;
+        WindowState = WindowState.Minimized;
+    }
 
-        ActivityText.Visibility = visibility;
-        DetailsPanel.Visibility = visibility;
-        ElapsedPanel.Visibility = visibility;
-
-        WidgetBorder.Padding = _isCompact ? new Thickness(8) : new Thickness(14);
-        Height = _isCompact ? 78 : 230;
-        MinHeight = _isCompact ? 70 : 210;
-        CompactToggleButton.Content = _isCompact ? "Restore" : "Minimise";
+    private void CloseButton_Click(object sender, RoutedEventArgs e)
+    {
+        Close();
     }
 
     private async Task ListenForBobAsync()
@@ -127,12 +127,6 @@ public partial class MainWindow : Window
             ? elapsed.ToString(@"h\:mm\:ss")
             : elapsed.ToString(@"mm\:ss");
     }
-
-    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
-    private static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int nIndex);
-
-    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
-    private static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
 
     private sealed record ActivitySnapshot(
         string State,

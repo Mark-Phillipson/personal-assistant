@@ -341,7 +341,6 @@ if (fableRequestMonitorService.IsConfigured && FableRequestMonitorService.Should
 // If you want this behavior, set FABLE_AUTO_LAUNCH_EDGE=true explicitly.
 
 _ = bobActivityService.RunServerAsync(appCancellation.Token);
-BobActivityService.TryLaunchWidget();
 await bobActivityService.SetReadyAsync();
 
 using var apiServerCancellation = new CancellationTokenSource();
