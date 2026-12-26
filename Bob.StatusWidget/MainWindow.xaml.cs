@@ -1,6 +1,5 @@
 using System.IO;
 using System.IO.Pipes;
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Windows;
@@ -128,12 +127,6 @@ public partial class MainWindow : Window
             ? elapsed.ToString(@"h\:mm\:ss")
             : elapsed.ToString(@"mm\:ss");
     }
-
-    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
-    private static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int nIndex);
-
-    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
-    private static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
 
     private sealed record ActivitySnapshot(
         string State,
