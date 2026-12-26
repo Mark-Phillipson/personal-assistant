@@ -10,7 +10,8 @@
         ShowActivated="False"
         ShowInTaskbar="True"
         Background="#FF1E1E1E"
-        Foreground="#FFF1F1F1">
+        Foreground="#FFF1F1F1"
+        PreviewKeyDown="Window_PreviewKeyDown">
     <Window.Resources>
         <Style TargetType="{x:Type Button}">
             <Setter Property="Background" Value="#FF333333"/>
@@ -36,12 +37,16 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
             <DockPanel Grid.Row="0" Margin="0,0,0,12" LastChildFill="True">
-                <Button Content="_Close" Click="CloseButton_Click"
+                <Button Click="CloseButton_Click"
                         DockPanel.Dock="Right" Margin="8,0,0,0"
-                        ToolTip="Close Bob Activity (Alt+C)"/>
-                <Button Content="_Minimise" Click="MinimiseButton_Click"
+                        ToolTip="Close Bob Activity (Alt+C)">
+                    <AccessText Text="_Close"/>
+                </Button>
+                <Button Click="MinimiseButton_Click"
                         DockPanel.Dock="Right" Margin="8,0,0,0"
-                        ToolTip="Minimise Bob Activity (Alt+M)"/>
+                        ToolTip="Minimise Bob Activity (Alt+M)">
+                    <AccessText Text="_Minimise"/>
+                </Button>
                 <TextBlock Text="●  BOB" FontSize="17" FontWeight="Bold"
                            Foreground="#FFF1F1F1" VerticalAlignment="Center"/>
                 <TextBlock x:Name="StateText" Text="READY" FontSize="11" FontWeight="Bold"
