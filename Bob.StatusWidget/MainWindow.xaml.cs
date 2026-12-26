@@ -13,11 +13,9 @@ public partial class MainWindow : Window
 {
     private const int GwlExStyle = -20;
     private const int WsExNoActivate = 0x08000000;
-    private const int WsExToolWindow = 0x00000080;
     private readonly DispatcherTimer _elapsedTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private DateTimeOffset _startedAt = DateTimeOffset.UtcNow;
     private DateTimeOffset? _completedAt;
-    private bool _isCompact;
     private readonly ScreenAnnotationOverlayWindow _annotationOverlay = new();
     private readonly ScreenAnnotationPipeServer _annotationPipeServer = new();
     private readonly CancellationTokenSource _annotationCancellation = new();
@@ -40,22 +38,17 @@ public partial class MainWindow : Window
         base.OnSourceInitialized(e);
         var handle = new WindowInteropHelper(this).Handle;
         var style = GetWindowLongPtr(handle, GwlExStyle).ToInt64();
-        SetWindowLongPtr(handle, GwlExStyle, new IntPtr(style | WsExNoActivate | WsExToolWindow));
+        SetWindowLongPtr(handle, GwlExStyle, new IntPtr(style | WsExNoActivate));
     }
 
-    private void CompactToggleButton_Click(object sender, RoutedEventArgs e)
+    private void MinimiseButton_Click(object sender, RoutedEventArgs e)
     {
-        _isCompact = !_isCompact;
-        var visibility = _isCompact ? Visibility.Collapsed : Visibility.Visible;
+        WindowState = WindowState.Minimized;
+    }
 
-        ActivityText.Visibility = visibility;
-        DetailsPanel.Visibility = visibility;
-        ElapsedPanel.Visibility = visibility;
-
-        WidgetBorder.Padding = _isCompact ? new Thickness(8) : new Thickness(14);
-        Height = _isCompact ? 78 : 230;
-        MinHeight = _isCompact ? 70 : 210;
-        CompactToggleButton.Content = _isCompact ? "Restore" : "Minimise";
+    private void CloseButton_Click(object sender, RoutedEventArgs e)
+    {
+        Close();
     }
 
     private async Task ListenForBobAsync()
