@@ -4,15 +4,13 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Windows;
-using System.Windows.Interop;
 using System.Windows.Threading;
+using System.Windows.Input;
 
 namespace Bob.StatusWidget;
 
 public partial class MainWindow : Window
 {
-    private const int GwlExStyle = -20;
-    private const int WsExNoActivate = 0x08000000;
     private readonly DispatcherTimer _elapsedTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private DateTimeOffset _startedAt = DateTimeOffset.UtcNow;
     private DateTimeOffset? _completedAt;
@@ -33,12 +31,22 @@ public partial class MainWindow : Window
         Closed += (_, _) => _annotationCancellation.Cancel();
     }
 
-    protected override void OnSourceInitialized(EventArgs e)
+    private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        base.OnSourceInitialized(e);
-        var handle = new WindowInteropHelper(this).Handle;
-        var style = GetWindowLongPtr(handle, GwlExStyle).ToInt64();
-        SetWindowLongPtr(handle, GwlExStyle, new IntPtr(style | WsExNoActivate));
+        if ((Keyboard.Modifiers & ModifierKeys.Alt) == 0)
+            return;
+
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (key == Key.M)
+        {
+            e.Handled = true;
+            MinimiseButton_Click(this, new RoutedEventArgs());
+        }
+        else if (key == Key.C)
+        {
+            e.Handled = true;
+            CloseButton_Click(this, new RoutedEventArgs());
+        }
     }
 
     private void MinimiseButton_Click(object sender, RoutedEventArgs e)
