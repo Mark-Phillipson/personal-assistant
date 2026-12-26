@@ -1,6 +1,18 @@
+
 {
   "version": "2.0.0",
   "tasks": [
+    {
+      "label": "Stop Bob Processes",
+      "type": "shell",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        "Get-Process -Name 'personal-assistant','Bob.StatusWidget' -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Milliseconds 500"
+      ],
+      "problemMatcher": []
+    },
     {
       "label": "Build Debug",
       "type": "shell",
@@ -11,6 +23,8 @@
         "-c",
         "Debug"
       ],
+      "dependsOn": "Stop Bob Processes",
+      "dependsOrder": "sequence",
       "group": "build",
       "problemMatcher": "$msCompile",
       "presentation": {
@@ -28,7 +42,47 @@
         "-c",
         "Release"
       ],
+      "dependsOn": "Stop Bob Processes",
+      "dependsOrder": "sequence",
       "group": "build",
+      "problemMatcher": "$msCompile",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "Run Debug",
+      "type": "shell",
+      "command": "dotnet",
+      "args": [
+        "run",
+        "--project",
+        "${workspaceFolder}\\personal-assistant.csproj",
+        "-c",
+        "Debug"
+      ],
+      "dependsOn": "Stop Bob Processes",
+      "dependsOrder": "sequence",
+      "problemMatcher": "$msCompile",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "Run Release",
+      "type": "shell",
+      "command": "dotnet",
+      "args": [
+        "run",
+        "--project",
+        "${workspaceFolder}\\personal-assistant.csproj",
+        "-c",
+        "Release"
+      ],
+      "dependsOn": "Stop Bob Processes",
+      "dependsOrder": "sequence",
       "problemMatcher": "$msCompile",
       "presentation": {
         "reveal": "always",
@@ -43,6 +97,8 @@
         "clean",
         "${workspaceFolder}\\personal-assistant.csproj"
       ],
+      "dependsOn": "Stop Bob Processes",
+      "dependsOrder": "sequence",
       "problemMatcher": "$msCompile",
       "presentation": {
         "reveal": "always",
