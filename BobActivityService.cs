@@ -10,6 +10,8 @@ internal sealed class BobActivityService
     private readonly SemaphoreSlim _writeLock = new(1, 1);
     private NamedPipeServerStream? _pipe;
     private ActivitySnapshot _latest = ActivitySnapshot.Idle();
+    private readonly object _widgetLaunchLock = new();
+    private bool _widgetLaunched;
 
     public BobActivityService(string? pipeName = null)
     {
@@ -66,11 +68,15 @@ internal sealed class BobActivityService
             DateTimeOffset.UtcNow);
 
         _latest = snapshot;
+        EnsureWidgetLaunched();
         return WriteSnapshotAsync(snapshot, CancellationToken.None);
     }
 
-    public Task SetReadyAsync() =>
-        SetStatusAsync("Ready", "Waiting for a command", detail: "Bob is ready.");
+    public Task SetReadyAsync()
+    {
+        _latest = ActivitySnapshot.Idle();
+        return WriteSnapshotAsync(_latest, CancellationToken.None);
+    }
 
     public Task SetCompletedAsync(string detail) =>
         SetStatusAsync("Completed", "Task completed", detail: detail, lastAction: _latest.LastAction);
@@ -102,14 +108,26 @@ internal sealed class BobActivityService
         }
     }
 
-    public static void TryLaunchWidget()
+    private void EnsureWidgetLaunched()
+    {
+        if (_widgetLaunched)
+            return;
+
+        lock (_widgetLaunchLock)
+        {
+            if (!_widgetLaunched)
+                _widgetLaunched = TryLaunchWidget();
+        }
+    }
+
+    private static bool TryLaunchWidget()
     {
         var widgetPath = ResolveWidgetPath();
         if (widgetPath is null)
         {
             Console.Error.WriteLine(
                 "[bob.widget] Activity widget was not found. Build Bob.StatusWidget or set BOB_STATUS_WIDGET_PATH to its executable.");
-            return;
+            return false;
         }
 
         try
@@ -122,22 +140,27 @@ internal sealed class BobActivityService
                     if (!existingProcess.HasExited)
                     {
                         Console.WriteLine($"[bob.widget] Activity widget is already running (PID {existingProcess.Id}); reusing it.");
-                        return;
+                        return true;
                     }
                 }
             }
 
-            Process.Start(new ProcessStartInfo
+            var process = Process.Start(new ProcessStartInfo
             {
                 FileName = widgetPath,
                 UseShellExecute = true,
                 WorkingDirectory = Path.GetDirectoryName(widgetPath)!
             });
+            if (process is null)
+                return false;
+
             Console.WriteLine($"[bob.widget] Activity widget launched: {widgetPath}");
+            return true;
         }
         catch (Exception ex)
         {
             Console.Error.WriteLine($"[bob.widget] Could not launch activity widget '{widgetPath}': {ex}");
+            return false;
         }
     }
 
