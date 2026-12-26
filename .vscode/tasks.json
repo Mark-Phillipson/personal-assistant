@@ -52,6 +52,23 @@
       }
     },
     {
+      "label": "Build and Run Debug",
+      "type": "shell",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        "dotnet build '${workspaceFolder}\\personal-assistant.sln' -c Debug; if ($LASTEXITCODE -eq 0) { dotnet run --no-build --project '${workspaceFolder}\\personal-assistant.csproj' -c Debug; exit $LASTEXITCODE } else { exit $LASTEXITCODE }"
+      ],
+      "dependsOn": "Stop Bob Processes",
+      "dependsOrder": "sequence",
+      "problemMatcher": "$msCompile",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
       "label": "Run Debug",
       "type": "shell",
       "command": "dotnet",
