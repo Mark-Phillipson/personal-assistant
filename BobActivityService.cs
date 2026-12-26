@@ -11,7 +11,6 @@ internal sealed class BobActivityService
     private NamedPipeServerStream? _pipe;
     private ActivitySnapshot _latest = ActivitySnapshot.Idle();
     private readonly object _widgetLaunchLock = new();
-    private bool _widgetLaunched;
 
     public BobActivityService(string? pipeName = null)
     {
@@ -110,14 +109,9 @@ internal sealed class BobActivityService
 
     private void EnsureWidgetLaunched()
     {
-        if (_widgetLaunched)
-            return;
-
+        // Check each time so closing the widget allows the next Bob command to reopen it.
         lock (_widgetLaunchLock)
-        {
-            if (!_widgetLaunched)
-                _widgetLaunched = TryLaunchWidget();
-        }
+            _ = TryLaunchWidget();
     }
 
     private static bool TryLaunchWidget()
